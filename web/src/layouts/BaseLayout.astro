@@ -7,11 +7,9 @@ interface Props {
 }
 
 const {
-  title = 'Repetidores Europa — Modo Campo',
-  description = 'Localizador abierto de repetidores de radioaficionado (FM, DMR, D-STAR, C4FM, EchoLink) en España, Portugal, Francia y Europa. Alto contraste y modo offline.',
+  title = 'Repetidores EU',
+  description = 'Repetidores de radioaficionado en Europa. Alto contraste, uso offline.',
 } = Astro.props;
-
-const adsEnabled = import.meta.env.PUBLIC_ADS_ENABLED === 'true';
 ---
 
 <!doctype html>
@@ -21,7 +19,7 @@ const adsEnabled = import.meta.env.PUBLIC_ADS_ENABLED === 'true';
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#0369a1" />
+    <meta name="theme-color" content="#000000" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Repetidores EU" />
@@ -29,53 +27,23 @@ const adsEnabled = import.meta.env.PUBLIC_ADS_ENABLED === 'true';
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
   </head>
-  <body class="min-h-screen flex flex-col bg-neutral-100 text-black">
-    <header class="sticky top-0 z-30 border-b-2 border-black bg-white">
-      <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-        <a href="/" class="flex items-center gap-2 font-black text-black tracking-tight text-base">
-          <img src="/icon.svg" alt="Logo" class="w-7 h-7 rounded-md border border-black" />
-          <span class="truncate">Repetidores EU</span>
-        </a>
-        <nav class="flex items-center gap-1 sm:gap-2 text-sm font-bold">
-          <a href="/" class="px-3 py-1.5 rounded-lg border-2 border-transparent hover:border-black">GPS / Mapa</a>
-          <a href="/offline/" class="px-3 py-1.5 rounded-lg border-2 border-transparent hover:border-black">Offline</a>
-          <a href="/sources/" class="px-3 py-1.5 rounded-lg border-2 border-transparent hover:border-black">Fuentes</a>
+  <body class="min-h-screen flex flex-col bg-white text-black">
+    <header class="sticky top-0 z-30 border-b-4 border-black bg-white">
+      <div class="max-w-3xl mx-auto px-3 h-14 flex items-center justify-between gap-2">
+        <a href="/" class="font-black text-black text-xl tracking-tight">REP EU</a>
+        <nav class="flex items-center gap-1 text-base font-black">
+          <a href="/" class="px-3 py-1.5 rounded-lg border-2 border-black bg-white">GPS</a>
+          <a href="/offline/" class="px-3 py-1.5 rounded-lg border-2 border-black bg-white">OFFLINE</a>
+          <a href="/sources/" class="px-3 py-1.5 rounded-lg border-2 border-black bg-white">INFO</a>
         </nav>
       </div>
     </header>
 
-    <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 py-4">
+    <main class="flex-1 max-w-3xl w-full mx-auto px-3 py-3">
       <slot />
     </main>
 
-    {adsEnabled && (
-      <div id="ad-slot-wrapper" class="max-w-4xl w-full mx-auto px-4 pb-4 hidden">
-        <aside
-          aria-label="Patrocinio"
-          class="border-2 border-dashed border-neutral-700 rounded-xl p-3 text-center text-xs text-black"
-        >
-          Espacio reservado para patrocinio ético (solo visible con conexión).
-        </aside>
-      </div>
-    )}
-
-    <footer class="border-t-2 border-black bg-white py-4 text-xs font-medium text-black">
-      <div class="max-w-4xl mx-auto px-4 flex flex-col sm:flex-row justify-between gap-2">
-        <p>Datos abiertos: HearHam · BrandMeister · EchoLink · Correcciones: <strong>CC-BY-4.0</strong>.</p>
-        <div class="flex gap-4 font-bold">
-          <a href="/es/" class="underline">España</a>
-          <a href="/pt/" class="underline">Portugal</a>
-          <a href="/fr/" class="underline">Francia</a>
-          <a href="/sources/" class="underline">Licencias</a>
-        </div>
-      </div>
-    </footer>
-
     <script is:inline>
-      const adWrap = document.getElementById('ad-slot-wrapper');
-      if (adWrap && navigator.onLine) {
-        adWrap.classList.remove('hidden');
-      }
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js').catch(() => {});

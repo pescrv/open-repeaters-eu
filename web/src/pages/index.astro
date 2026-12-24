@@ -3,173 +3,125 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import 'leaflet/dist/leaflet.css';
 ---
 
-<BaseLayout title="Repetidores Cerca de Mí — Alto Contraste & Mapa">
-  <section class="space-y-4">
-    <!-- Panel principal ultra simple y legible bajo el sol -->
-    <div class="bg-white border-2 border-black rounded-2xl p-4 space-y-3">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 class="text-2xl font-black tracking-tight text-black">
-            Repetidores cerca de ti
-          </h1>
-          <p id="status-line" class="text-sm font-medium text-neutral-800 mt-0.5">
-            Pulsa el botón azul para ver los repetidores cercanos y qué poner en tu radio.
-          </p>
-        </div>
-
-        <button
-          id="btn-gps"
-          type="button"
-          class="w-full sm:w-auto px-5 py-3.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white border-2 border-black font-black text-base shrink-0"
-        >
-          📍 Usar mi GPS
-        </button>
-      </div>
-
-      <!-- Búsqueda y radio -->
-      <div class="flex flex-col sm:flex-row gap-2">
-        <input
-          id="search-input"
-          type="search"
-          placeholder="Buscar indicativo, ciudad o locator (ej. EA4, Madrid, IN80)..."
-          class="flex-1 px-4 py-2.5 rounded-xl border-2 border-black bg-white text-black font-medium text-sm placeholder:text-neutral-600 focus:outline-none focus:ring-2 focus:ring-sky-700"
-        />
-        <select
-          id="radius-select"
-          aria-label="Radio de búsqueda"
-          class="px-3.5 py-2.5 rounded-xl text-sm font-bold border-2 border-black bg-white text-black"
-        >
-          <option value="25">25 km</option>
-          <option value="60">60 km</option>
-          <option value="80" selected>80 km</option>
-          <option value="150">150 km</option>
-          <option value="300">300 km</option>
-        </select>
-      </div>
-
-      <!-- Atajos rápidos -->
-      <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <span class="font-bold text-black mr-1">Atajos:</span>
-        <button data-lat="40.4168" data-lon="-3.7038" data-label="Madrid" class="preset-btn px-2.5 py-1.5 rounded-lg border border-black bg-neutral-100 hover:bg-neutral-200 font-bold text-black">Madrid</button>
-        <button data-lat="39.4699" data-lon="-0.3763" data-label="Valencia" class="preset-btn px-2.5 py-1.5 rounded-lg border border-black bg-neutral-100 hover:bg-neutral-200 font-bold text-black">Valencia</button>
-        <button data-lat="41.3874" data-lon="2.1686" data-label="Barcelona" class="preset-btn px-2.5 py-1.5 rounded-lg border border-black bg-neutral-100 hover:bg-neutral-200 font-bold text-black">Barcelona</button>
-        <button data-lat="37.3891" data-lon="-5.9845" data-label="Sevilla" class="preset-btn px-2.5 py-1.5 rounded-lg border border-black bg-neutral-100 hover:bg-neutral-200 font-bold text-black">Sevilla</button>
-        <button data-lat="43.2630" data-lon="-2.9350" data-label="Bilbao" class="preset-btn px-2.5 py-1.5 rounded-lg border border-black bg-neutral-100 hover:bg-neutral-200 font-bold text-black">Bilbao</button>
-        <button data-lat="38.7223" data-lon="-9.1393" data-label="Lisboa" class="preset-btn px-2.5 py-1.5 rounded-lg border border-black bg-neutral-100 hover:bg-neutral-200 font-bold text-black">Lisboa</button>
-        <button data-lat="48.8566" data-lon="2.3522" data-label="París" class="preset-btn px-2.5 py-1.5 rounded-lg border border-black bg-neutral-100 hover:bg-neutral-200 font-bold text-black">París</button>
-        <a
-          id="btn-chirp"
-          href="/api/v1/export/chirp.csv?country=ES"
-          class="ml-auto px-3 py-1.5 rounded-lg border-2 border-black bg-white hover:bg-neutral-200 font-extrabold text-black"
-        >
-          ⬇ CSV CHIRP
-        </a>
-      </div>
+<BaseLayout title="REP EU — Herramienta de Campo">
+  <section class="space-y-3">
+    <!-- Controles principales: gigantes, directos y sin distracciones -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <button
+        id="btn-gps"
+        type="button"
+        class="col-span-2 py-4 px-4 rounded-xl bg-black text-white border-4 border-black font-black text-2xl tracking-tight active:scale-[0.99]"
+      >
+        📍 GPS
+      </button>
+      <button
+        id="view-list-btn"
+        type="button"
+        class="py-4 px-3 rounded-xl bg-black text-white border-4 border-black font-black text-xl"
+      >
+        LISTA
+      </button>
+      <button
+        id="view-map-btn"
+        type="button"
+        class="py-4 px-3 rounded-xl bg-white text-black border-4 border-black font-black text-xl"
+      >
+        MAPA
+      </button>
     </div>
 
-    <!-- Barra de vista (Lista / Mapa) + filtros de modo -->
-    <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
-      <div class="inline-flex rounded-xl border-2 border-black overflow-hidden shrink-0 self-start bg-white">
-        <button id="view-list-btn" type="button" class="px-4 py-2.5 text-sm font-black bg-black text-white">
-          📋 Lista
-        </button>
-        <button id="view-map-btn" type="button" class="px-4 py-2.5 text-sm font-black bg-white text-black">
-          🗺️ Mapa
-        </button>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button data-mode="ALL" class="mode-chip px-3.5 py-2 rounded-xl text-xs font-black border-2 border-black bg-sky-700 text-white">Todos</button>
-        <button data-mode="FM" class="mode-chip px-3.5 py-2 rounded-xl text-xs font-black border-2 border-black bg-white text-black">FM</button>
-        <button data-mode="DMR" class="mode-chip px-3.5 py-2 rounded-xl text-xs font-black border-2 border-black bg-white text-black">DMR</button>
-        <button data-mode="D-STAR" class="mode-chip px-3.5 py-2 rounded-xl text-xs font-black border-2 border-black bg-white text-black">D-STAR</button>
-        <button data-mode="C4FM" class="mode-chip px-3.5 py-2 rounded-xl text-xs font-black border-2 border-black bg-white text-black">C4FM</button>
-        <button data-mode="EchoLink" class="mode-chip px-3.5 py-2 rounded-xl text-xs font-black border-2 border-black bg-white text-black">EchoLink</button>
-        <label class="inline-flex items-center gap-1.5 ml-1 px-3 py-2 rounded-xl text-xs font-black border-2 border-black bg-white text-black cursor-pointer select-none">
-          <input id="hide-hotspots" type="checkbox" checked class="w-4 h-4 accent-sky-700" />
-          Sin hotspots 1W
-        </label>
-      </div>
+    <!-- Estado breve -->
+    <div id="status-line" class="text-lg font-black text-black px-1">
+      Pulsa GPS
     </div>
 
-    <div id="net-badge" class="hidden text-xs font-bold rounded-xl px-3.5 py-2.5 bg-amber-200 text-black border-2 border-black"></div>
-
-    <!-- Vista Mapa (Leaflet + OpenStreetMap libre, sin API keys) -->
-    <div id="map-panel" class="hidden bg-white border-2 border-black rounded-2xl overflow-hidden">
-      <div id="map" class="w-full h-[62vh] min-h-[380px] z-0"></div>
-      <div class="px-3.5 py-2 text-xs font-bold text-black flex flex-wrap items-center gap-3 border-t-2 border-black bg-neutral-100">
-        <span class="inline-flex items-center gap-1"><i class="w-3 h-3 rounded-full bg-sky-600 border border-black inline-block"></i> FM</span>
-        <span class="inline-flex items-center gap-1"><i class="w-3 h-3 rounded-full bg-emerald-600 border border-black inline-block"></i> DMR</span>
-        <span class="inline-flex items-center gap-1"><i class="w-3 h-3 rounded-full bg-violet-700 border border-black inline-block"></i> D-STAR</span>
-        <span class="inline-flex items-center gap-1"><i class="w-3 h-3 rounded-full bg-amber-500 border border-black inline-block"></i> C4FM</span>
-        <span class="inline-flex items-center gap-1"><i class="w-3 h-3 rounded-full bg-orange-600 border border-black inline-block"></i> EchoLink</span>
-        <span class="ml-auto font-medium">Mapa libre: OpenStreetMap</span>
-      </div>
+    <div id="net-badge" class="hidden text-base font-black px-3 py-2 border-4 border-black bg-amber-300 text-black rounded-xl">
+      SIN INTERNET — DATOS LOCALES
     </div>
 
-    <!-- Vista Lista -->
-    <div id="results" class="grid gap-3">
-      <div class="text-sm font-medium text-black bg-white border-2 border-black rounded-2xl p-5 space-y-2">
-        <p class="font-black text-base">¿En el campo o preparando una salida?</p>
-        <p>Pulsa <strong>📍 Usar mi GPS</strong> o elige una ciudad arriba. Cada tarjeta muestra en grande <strong>frecuencia RX, desplazamiento (TX), subtono y modo</strong> para pasarlos directo al transceptor.</p>
-        <p class="text-xs">Consejo: descarga antes tu país en <a href="/offline/" class="underline font-bold text-sky-800">Offline</a> para consultar todo sin cobertura.</p>
-      </div>
+    <!-- Fila de filtro directo: radio + ciudad + buscar -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      <select
+        id="radius-select"
+        aria-label="Radio km"
+        class="py-3 px-3 rounded-xl text-lg font-black border-2 border-black bg-white text-black"
+      >
+        <option value="25">25 km</option>
+        <option value="50">50 km</option>
+        <option value="80" selected>80 km</option>
+        <option value="150">150 km</option>
+        <option value="300">300 km</option>
+      </select>
+
+      <select
+        id="city-select"
+        aria-label="Ciudad"
+        class="py-3 px-3 rounded-xl text-lg font-black border-2 border-black bg-white text-black"
+      >
+        <option value="">Ciudad...</option>
+        <option value="40.4168,-3.7038,Madrid">Madrid</option>
+        <option value="39.4699,-0.3763,Valencia">Valencia</option>
+        <option value="41.3874,2.1686,Barcelona">Barcelona</option>
+        <option value="37.3891,-5.9845,Sevilla">Sevilla</option>
+        <option value="43.2630,-2.9350,Bilbao">Bilbao</option>
+        <option value="38.7223,-9.1393,Lisboa">Lisboa</option>
+        <option value="48.8566,2.3522,París">París</option>
+      </select>
+
+      <input
+        id="search-input"
+        type="search"
+        placeholder="Indicativo..."
+        class="col-span-2 sm:col-span-1 py-3 px-3 rounded-xl border-2 border-black bg-white text-black font-bold text-lg placeholder:text-neutral-500"
+      />
     </div>
+
+    <!-- Filtros de modo en una sola barra limpia -->
+    <div class="flex flex-wrap gap-1.5">
+      <button data-mode="ALL" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-black text-white">TODO</button>
+      <button data-mode="FM" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">FM</button>
+      <button data-mode="DMR" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">DMR</button>
+      <button data-mode="D-STAR" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">D-STAR</button>
+      <button data-mode="C4FM" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">C4FM</button>
+      <button data-mode="EchoLink" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">ECHO</button>
+      <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-base font-black border-2 border-black bg-white text-black cursor-pointer select-none">
+        <input id="hide-hotspots" type="checkbox" checked class="w-5 h-5 accent-black" />
+        NO 1W
+      </label>
+      <a
+        id="btn-chirp"
+        href="/api/v1/export/chirp.csv?country=ES"
+        class="ml-auto px-3 py-2.5 rounded-xl border-2 border-black bg-white text-black font-black text-base"
+      >
+        CSV
+      </a>
+    </div>
+
+    <!-- Vista Mapa (Leaflet + OpenStreetMap libre, sin claves API) -->
+    <div id="map-panel" class="hidden border-4 border-black rounded-xl overflow-hidden bg-white">
+      <div id="map" class="w-full h-[65vh] min-h-[380px] z-0"></div>
+    </div>
+
+    <!-- Vista Lista: directa, tipografía gigante, 0 párrafos -->
+    <div id="results" class="space-y-3"></div>
   </section>
 
-  <!-- Guía paso a paso: Parámetros para tu transceptor -->
-  <dialog id="radio-dialog" class="rounded-2xl p-0 w-[94vw] max-w-md bg-white text-black border-4 border-black backdrop:bg-black/65 shadow-2xl">
-    <div class="p-5 space-y-4">
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <span class="text-xs font-black uppercase tracking-wider text-sky-800">Qué poner en tu radio</span>
-          <h2 id="rd-callsign" class="text-3xl font-black tracking-tight text-black">—</h2>
-          <p id="rd-location" class="text-xs font-bold text-neutral-700"></p>
-        </div>
-        <button id="rd-close" type="button" aria-label="Cerrar" class="px-3 py-1.5 rounded-lg border-2 border-black bg-neutral-100 text-sm font-black">✕</button>
-      </div>
-
-      <ol id="rd-steps" class="space-y-2.5 text-sm"></ol>
-
-      <div class="flex flex-col sm:flex-row gap-2 pt-1">
-        <button id="rd-copy" type="button" class="flex-1 px-4 py-3.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white border-2 border-black font-black text-sm">
-          📋 Copiar parámetros
-        </button>
-        <button id="rd-map" type="button" class="px-4 py-3.5 rounded-xl border-2 border-black bg-white hover:bg-neutral-100 text-black font-black text-sm">
-          🗺️ Ver en mapa
-        </button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Modal de reporte comunitario -->
-  <dialog id="report-dialog" class="rounded-2xl p-0 w-[94vw] max-w-md bg-white text-black border-4 border-black backdrop:bg-black/65">
-    <form id="report-form" class="p-5 space-y-3">
-      <h2 class="text-xl font-black">Reportar cambio o estado</h2>
-      <p id="report-target" class="text-xs font-bold text-neutral-700"></p>
+  <!-- Modal mínimo de reporte -->
+  <dialog id="report-dialog" class="rounded-xl p-0 w-[94vw] max-w-sm bg-white text-black border-4 border-black backdrop:bg-black/70">
+    <form id="report-form" class="p-4 space-y-3">
+      <div id="report-target" class="text-xl font-black"></div>
       <input type="hidden" id="report-repeater-id" />
-      <label class="block text-xs font-black">
-        Tipo de reporte
-        <select id="report-type" class="mt-1 w-full rounded-lg border-2 border-black bg-white px-3 py-2 text-sm font-medium">
-          <option value="offline">Inactivo / Fuera de servicio</option>
-          <option value="online">Activo / Funcionando</option>
-          <option value="correction">Corrección de datos</option>
-        </select>
-      </label>
-      <label class="block text-xs font-black">
-        Tu indicativo (opcional)
-        <input id="report-callsign" type="text" maxlength="20" placeholder="EA4..." class="mt-1 w-full rounded-lg border-2 border-black bg-white px-3 py-2 text-sm uppercase font-medium" />
-      </label>
-      <label class="block text-xs font-black">
-        Detalle / Observación
-        <textarea id="report-comment" rows="3" maxlength="500" placeholder="Subtono real, QRV, nota..." class="mt-1 w-full rounded-lg border-2 border-black bg-white px-3 py-2 text-sm font-medium"></textarea>
-      </label>
-      <div class="hidden" aria-hidden="true">
-        <input id="report-website" type="text" tabindex="-1" autocomplete="off" />
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button type="button" id="report-cancel" class="px-3.5 py-2 rounded-lg text-sm font-bold border-2 border-black bg-white">Cancelar</button>
-        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-black border-2 border-black bg-sky-700 text-white">Enviar reporte</button>
+      <select id="report-type" class="w-full rounded-lg border-2 border-black bg-white px-3 py-3 text-lg font-black">
+        <option value="offline">NO FUNCIONA</option>
+        <option value="online">FUNCIONA OK</option>
+        <option value="correction">DATO MAL</option>
+      </select>
+      <input id="report-callsign" type="text" maxlength="20" placeholder="Tu indicativo" class="w-full rounded-lg border-2 border-black bg-white px-3 py-3 text-lg font-bold uppercase" />
+      <textarea id="report-comment" rows="2" maxlength="400" placeholder="Nota breve" class="w-full rounded-lg border-2 border-black bg-white px-3 py-2 text-base font-bold"></textarea>
+      <div class="hidden" aria-hidden="true"><input id="report-website" type="text" tabindex="-1" /></div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="report-cancel" class="py-3 rounded-lg text-lg font-black border-2 border-black bg-white">CERRAR</button>
+        <button type="submit" class="py-3 rounded-lg text-lg font-black border-2 border-black bg-black text-white">ENVIAR</button>
       </div>
     </form>
   </dialog>
@@ -186,7 +138,6 @@ import 'leaflet/dist/leaflet.css';
     let searchQuery = '';
     let currentView: 'list' | 'map' = 'list';
     let lastItems: NearbyItem[] = [];
-    let selectedRepeater: NearbyItem | null = null;
 
     let mapInstance: L.Map | null = null;
     let markersLayer: L.LayerGroup | null = null;
@@ -197,123 +148,59 @@ import 'leaflet/dist/leaflet.css';
     const mapPanel = document.getElementById('map-panel')!;
     const netBadge = document.getElementById('net-badge')!;
     const radiusSel = document.getElementById('radius-select') as HTMLSelectElement;
+    const citySel = document.getElementById('city-select') as HTMLSelectElement;
     const searchInput = document.getElementById('search-input') as HTMLInputElement;
     const hideHotspotsEl = document.getElementById('hide-hotspots') as HTMLInputElement;
     const chirpBtn = document.getElementById('btn-chirp') as HTMLAnchorElement;
     const viewListBtn = document.getElementById('view-list-btn')!;
     const viewMapBtn = document.getElementById('view-map-btn')!;
     const reportDialog = document.getElementById('report-dialog') as HTMLDialogElement;
-    const radioDialog = document.getElementById('radio-dialog') as HTMLDialogElement;
 
-    function normRx(r: NearbyItem): number {
-      return Number(r.rx || (r as unknown as Record<string, number>).rx_freq_mhz || 0);
-    }
-    function normTx(r: NearbyItem): number | null {
+    const rxOf = (r: NearbyItem) => Number(r.rx || (r as unknown as Record<string, number>).rx_freq_mhz || 0);
+    const txOf = (r: NearbyItem) => {
       const v = r.tx ?? (r as unknown as Record<string, number | null>).tx_freq_mhz;
       return v != null && Number(v) > 0 ? Number(v) : null;
-    }
-    function normOffset(r: NearbyItem): number {
-      return Number(r.offset ?? (r as unknown as Record<string, number | null>).offset_mhz ?? 0);
-    }
-    function normDcs(r: NearbyItem): string | null {
-      return r.dcs ?? (r as unknown as Record<string, string | null>).dcs_code ?? null;
+    };
+    const offOf = (r: NearbyItem) => Number(r.offset ?? (r as unknown as Record<string, number | null>).offset_mhz ?? 0);
+    const dcsOf = (r: NearbyItem) => r.dcs ?? (r as unknown as Record<string, string | null>).dcs_code ?? null;
+
+    function esc(s: string): string {
+      return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
     }
 
-    function escapeHtml(s: string): string {
-      return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+    function toneText(r: NearbyItem): string {
+      const dcs = dcsOf(r);
+      if (dcs) return `D${dcs}`;
+      if (r.ctcss_tx && r.ctcss_rx) return `${r.ctcss_tx.toFixed(1)}`;
+      if (r.ctcss_tx) return `${r.ctcss_tx.toFixed(1)}`;
+      return '—';
+    }
+
+    function shiftText(r: NearbyItem): string {
+      const off = offOf(r);
+      const dup = r.duplex || '';
+      if (!dup || Math.abs(off) < 0.0005) return 'SIMPLEX';
+      return `${dup}${Math.abs(off).toFixed(3)}`;
+    }
+
+    function copyString(r: NearbyItem): string {
+      const rx = rxOf(r);
+      const tx = txOf(r);
+      const extra = [
+        r.dmr_id ? `DMR:${r.dmr_id}` : '',
+        r.dmr_cc != null ? `CC${r.dmr_cc}` : '',
+        r.echolink_node ? `EL#${r.echolink_node}` : '',
+      ].filter(Boolean).join(' ');
+      return `${r.callsign} RX:${rx > 0 ? rx.toFixed(4) : '-'} TX:${tx ? tx.toFixed(4) : shiftText(r)} T:${toneText(r)} ${(r.modes || ['FM']).join('/')} ${extra}`.trim();
     }
 
     function modeColor(r: NearbyItem): string {
       const m = r.modes || [];
-      if (m.includes('FM')) return '#0284c7';
-      if (m.includes('DMR')) return '#059669';
-      if (m.includes('D-STAR')) return '#6d28d9';
-      if (m.includes('C4FM')) return '#d97706';
-      if (m.includes('EchoLink')) return '#ea580c';
-      return '#334155';
-    }
-
-    function describeTone(r: NearbyItem): { short: string; step: string } {
-      const dcs = normDcs(r);
-      if (dcs) return { short: `DCS ${dcs}`, step: `Activa DCS / DTCS: <strong class="text-base">${escapeHtml(dcs)}</strong>` };
-      if (r.ctcss_tx && r.ctcss_rx) {
-        return {
-          short: `TSQL ${r.ctcss_tx.toFixed(1)}`,
-          step: `Activa TSQL (TX y RX): <strong class="text-base">${r.ctcss_tx.toFixed(1)} Hz</strong>`,
-        };
-      }
-      if (r.ctcss_tx) {
-        return {
-          short: `CTCSS ${r.ctcss_tx.toFixed(1)}`,
-          step: `Activa subtono TX (Tone/ENC): <strong class="text-base">${r.ctcss_tx.toFixed(1)} Hz</strong>`,
-        };
-      }
-      return { short: 'Sin subtono', step: `<strong class="text-base">Sin subtono</strong> (CSQ)` };
-    }
-
-    function describeShift(r: NearbyItem): { label: string; step: string } {
-      const tx = normTx(r);
-      const off = normOffset(r);
-      const dup = r.duplex || '';
-      if (!dup || Math.abs(off) < 0.0005) {
-        return { label: 'Simplex', step: `Desplazamiento: <strong class="text-base">Simplex (0.000 MHz)</strong>` };
-      }
-      const absOff = Math.abs(off).toFixed(3);
-      const txPart = tx ? `<div class="mt-0.5 text-sm font-bold">Tu radio TX en: ${tx.toFixed(4)} MHz</div>` : '';
-      return {
-        label: `${dup} ${absOff} MHz`,
-        step: `Shift / Desplazamiento: <strong class="text-base">${escapeHtml(dup)} ${absOff} MHz</strong>${txPart}`,
-      };
-    }
-
-    function buildCopyText(r: NearbyItem): string {
-      const rx = normRx(r);
-      const tx = normTx(r);
-      const shift = describeShift(r);
-      const tone = describeTone(r);
-      const lines = [
-        `${r.callsign} (${r.city || r.country_code} · ${r.locator})`,
-        `RX (escucha): ${rx > 0 ? rx.toFixed(4) + ' MHz' : 'N/D'}`,
-        tx ? `TX (transmite): ${tx.toFixed(4)} MHz (${shift.label})` : `Desplazamiento: ${shift.label}`,
-        `Tono: ${tone.short}`,
-        `Modo: ${(r.modes || ['FM']).join(' / ')}`,
-      ];
-      if (r.dmr_id) lines.push(`DMR ID: ${r.dmr_id}${r.dmr_cc != null ? ' · CC ' + r.dmr_cc : ''}`);
-      if (r.echolink_node) lines.push(`EchoLink: #${r.echolink_node}`);
-      return lines.join('\n');
-    }
-
-    function openRadioGuide(r: NearbyItem) {
-      selectedRepeater = r;
-      const rx = normRx(r);
-      const shift = describeShift(r);
-      const tone = describeTone(r);
-      const modes = (r.modes || ['FM']).join(' / ');
-
-      document.getElementById('rd-callsign')!.textContent = r.callsign;
-      const dist = r.distance_km != null ? ` · ${r.distance_km.toFixed(1)} km` : '';
-      document.getElementById('rd-location')!.textContent = `${r.city || r.country_code} · ${r.locator}${dist}`;
-
-      const steps: string[] = [
-        `<li class="flex gap-3 items-start bg-neutral-100 rounded-xl p-3 border-2 border-black">
-          <span class="w-7 h-7 rounded-full bg-black text-white font-black text-sm flex items-center justify-center shrink-0">1</span>
-          <div><div class="text-xs font-bold uppercase text-neutral-700">Frecuencia en pantalla (RX)</div><div class="text-2xl font-black tabular-nums">${rx > 0 ? rx.toFixed(4) + ' MHz' : 'Sin frecuencia'}</div></div>
-        </li>`,
-        `<li class="flex gap-3 items-start bg-neutral-100 rounded-xl p-3 border-2 border-black">
-          <span class="w-7 h-7 rounded-full bg-black text-white font-black text-sm flex items-center justify-center shrink-0">2</span>
-          <div class="tabular-nums">${shift.step}</div>
-        </li>`,
-        `<li class="flex gap-3 items-start bg-neutral-100 rounded-xl p-3 border-2 border-black">
-          <span class="w-7 h-7 rounded-full bg-black text-white font-black text-sm flex items-center justify-center shrink-0">3</span>
-          <div>${tone.step}</div>
-        </li>`,
-        `<li class="flex gap-3 items-start bg-neutral-100 rounded-xl p-3 border-2 border-black">
-          <span class="w-7 h-7 rounded-full bg-black text-white font-black text-sm flex items-center justify-center shrink-0">4</span>
-          <div>Modo: <strong class="text-base">${escapeHtml(modes)}</strong>${r.dmr_id ? `<div class="text-xs font-bold mt-1 tabular-nums">DMR ID: ${r.dmr_id}${r.dmr_cc != null ? ` · Color Code: ${r.dmr_cc}` : ''}</div>` : ''}${r.echolink_node ? `<div class="text-xs font-bold mt-1 tabular-nums">Nodo EchoLink: #${r.echolink_node}</div>` : ''}</div>
-        </li>`,
-      ];
-      document.getElementById('rd-steps')!.innerHTML = steps.join('');
-      radioDialog.showModal();
+      if (m.includes('FM')) return '#000000';
+      if (m.includes('DMR')) return '#047857';
+      if (m.includes('D-STAR')) return '#5b21b6';
+      if (m.includes('C4FM')) return '#b45309';
+      return '#0369a1';
     }
 
     function filteredItems(): NearbyItem[] {
@@ -324,8 +211,7 @@ import 'leaflet/dist/leaflet.css';
         return (
           (r.callsign || '').toUpperCase().includes(q) ||
           (r.city || '').toUpperCase().includes(q) ||
-          (r.locator || '').toUpperCase().includes(q) ||
-          (r.country_code || '').toUpperCase().includes(q)
+          (r.locator || '').toUpperCase().includes(q)
         );
       });
     }
@@ -336,7 +222,7 @@ import 'leaflet/dist/leaflet.css';
       mapInstance = L.map('map', { zoomControl: true }).setView(center, currentCoords ? 9 : 6);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+        attribution: '&copy; OSM',
       }).addTo(mapInstance);
       markersLayer = L.layerGroup().addTo(mapInstance);
       return mapInstance;
@@ -346,155 +232,107 @@ import 'leaflet/dist/leaflet.css';
       const map = ensureMap();
       if (!markersLayer) return;
       markersLayer.clearLayers();
-
       if (currentCoords) {
         if (userMarker) userMarker.remove();
         userMarker = L.circleMarker([currentCoords.lat, currentCoords.lon], {
-          radius: 9,
-          color: '#000000',
-          weight: 3,
-          fillColor: '#1d4ed8',
-          fillOpacity: 1,
-        })
-          .bindPopup('<strong>Tu posición</strong>')
-          .addTo(map);
+          radius: 10, color: '#000', weight: 3, fillColor: '#2563eb', fillOpacity: 1,
+        }).bindPopup('<strong>TÚ</strong>').addTo(map);
       }
-
-      const bounds: L.LatLngExpression[] = [];
       for (const r of items) {
-        const rx = normRx(r);
-        const shift = describeShift(r);
-        const tone = describeTone(r);
+        const rx = rxOf(r);
+        const tx = txOf(r);
         const marker = L.circleMarker([r.lat, r.lon], {
-          radius: 8,
-          color: '#000000',
-          weight: 2,
-          fillColor: modeColor(r),
-          fillOpacity: 1,
+          radius: 9, color: '#000', weight: 2, fillColor: modeColor(r), fillOpacity: 1,
         });
-        const popupHtml = `
-          <div style="min-width:195px;font-family:system-ui,sans-serif;color:#000">
-            <div style="font-size:17px;font-weight:900">${escapeHtml(r.callsign)}</div>
-            <div style="font-size:11px;font-weight:700;margin-bottom:6px">${escapeHtml(r.city || r.country_code)} · ${escapeHtml(r.locator)}</div>
-            <div style="font-size:13px;line-height:1.45">
-              <div><strong>RX:</strong> ${rx > 0 ? rx.toFixed(4) + ' MHz' : 'N/D'}</div>
-              <div><strong>Shift:</strong> ${escapeHtml(shift.label)}</div>
-              <div><strong>Tono:</strong> ${escapeHtml(tone.short)}</div>
-              <div><strong>Modo:</strong> ${escapeHtml((r.modes || []).join('/'))}</div>
-            </div>
-            <button data-guide-id="${r.id}" style="margin-top:8px;width:100%;padding:8px;border-radius:8px;border:2px solid #000;background:#0369a1;color:#fff;font-weight:900;cursor:pointer">
-              Qué poner en la radio
-            </button>
+        marker.bindPopup(`
+          <div style="font-family:system-ui,sans-serif;color:#000;min-width:170px">
+            <div style="font-size:20px;font-weight:900">${esc(r.callsign)}</div>
+            <div style="font-size:17px;font-weight:900">RX ${rx > 0 ? rx.toFixed(4) : '—'}</div>
+            <div style="font-size:16px;font-weight:900">TX ${tx ? tx.toFixed(4) : shiftText(r)}</div>
+            <div style="font-size:15px;font-weight:800">Tono ${esc(toneText(r))} · ${esc((r.modes || []).join('/'))}</div>
           </div>
-        `;
-        marker.bindPopup(popupHtml);
-        marker.on('popupopen', (ev) => {
-          const btn = ev.popup.getElement()?.querySelector('[data-guide-id]') as HTMLButtonElement | null;
-          if (btn) btn.onclick = () => openRadioGuide(r);
-        });
+        `);
         markersLayer.addLayer(marker);
-        bounds.push([r.lat, r.lon]);
       }
-
-      if (bounds.length > 0 && !currentCoords) {
-        map.fitBounds(L.latLngBounds(bounds), { padding: [24, 24], maxZoom: 12 });
-      } else if (currentCoords) {
-        map.setView([currentCoords.lat, currentCoords.lon], map.getZoom() < 8 ? 9 : map.getZoom());
-      }
+      if (currentCoords) map.setView([currentCoords.lat, currentCoords.lon], map.getZoom() < 8 ? 9 : map.getZoom());
       setTimeout(() => map.invalidateSize(), 60);
     }
 
     function renderList(items: NearbyItem[]) {
       if (!items.length) {
-        resultsEl.innerHTML = `<div class="text-sm font-bold text-black bg-white border-2 border-black rounded-2xl p-5">No se encontraron repetidores para este filtro o radio. Prueba a ampliar los kilómetros.</div>`;
+        resultsEl.innerHTML = `<div class="border-4 border-black rounded-xl p-5 text-xl font-black text-black">0 resultados</div>`;
         return;
       }
 
-      resultsEl.innerHTML = items
-        .map((r) => {
-          const rx = normRx(r);
-          const shift = describeShift(r);
-          const tone = describeTone(r);
-          const distStr = r.distance_km != null ? `${r.distance_km.toFixed(1)} km` : '—';
-          const brg = r.bearing_deg ?? 0;
-          const card = r.bearing_deg != null ? cardinalLabel(brg) : '';
-          const modesBadges = (r.modes || [])
-            .map((m) => `<span class="px-2 py-0.5 rounded-md text-[11px] font-black border border-black bg-neutral-200 text-black">${escapeHtml(m)}</span>`)
-            .join('');
+      resultsEl.innerHTML = items.map((r) => {
+        const rx = rxOf(r);
+        const tx = txOf(r);
+        const sh = shiftText(r);
+        const tone = toneText(r);
+        const modes = (r.modes || ['FM']).join(' / ');
+        const dist = r.distance_km != null ? `${r.distance_km.toFixed(0)} km` : '';
+        const brg = r.bearing_deg ?? 0;
+        const card = r.bearing_deg != null ? cardinalLabel(brg) : '';
+        const extraLine = [
+          r.dmr_id ? `ID ${r.dmr_id}` : '',
+          r.dmr_cc != null ? `CC${r.dmr_cc}` : '',
+          r.echolink_node ? `EL #${r.echolink_node}` : '',
+          (r.sources || []).length >= 2 ? `✓${r.sources.length}F` : '',
+        ].filter(Boolean).join(' · ');
 
-          return `
-            <article class="bg-white border-2 border-black rounded-2xl p-4 flex flex-col gap-3">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <h2 class="text-2xl font-black tracking-tight text-black">${escapeHtml(r.callsign)}</h2>
-                    <span class="px-2 py-0.5 rounded-md text-[11px] font-black border border-black bg-black text-white">${escapeHtml(r.band)}</span>
-                    ${modesBadges}
-                  </div>
-                  <p class="text-xs font-bold text-neutral-700 mt-0.5">${escapeHtml(r.city || r.country_code)} · ${escapeHtml(r.locator)}</p>
-                </div>
-                <div class="text-right shrink-0 tabular-nums">
-                  <div class="text-xl font-black text-black">${distStr}</div>
-                  ${r.bearing_deg != null ? `<div class="text-xs font-extrabold text-black flex items-center justify-end gap-1"><span style="display:inline-block;transform:rotate(${brg}deg)">↑</span> ${Math.round(brg)}° ${card}</div>` : ''}
-                </div>
+        return `
+          <article class="border-4 border-black rounded-xl bg-white p-3 space-y-2">
+            <!-- Cabecera: INDICATIVO gigante + distancia y flecha -->
+            <div class="flex items-baseline justify-between gap-2 border-b-2 border-black pb-1.5">
+              <div class="min-w-0">
+                <div class="text-3xl font-black leading-none tracking-tight text-black">${esc(r.callsign)}</div>
+                <div class="text-base font-bold text-black truncate mt-0.5">${esc(r.city || r.locator)}</div>
               </div>
-
-              <!-- Parámetros en grande para leer a pleno sol -->
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums bg-neutral-100 rounded-xl p-3 border-2 border-black">
-                <div>
-                  <span class="text-[11px] uppercase font-black text-neutral-700 block">1. Frecuencia RX</span>
-                  <strong class="text-lg sm:text-xl font-black text-black">${rx > 0 ? rx.toFixed(4) : 'N/D'}</strong>
-                </div>
-                <div>
-                  <span class="text-[11px] uppercase font-black text-neutral-700 block">2. Shift / TX</span>
-                  <strong class="text-base sm:text-lg font-black text-black">${escapeHtml(shift.label)}</strong>
-                </div>
-                <div class="col-span-2 sm:col-span-1">
-                  <span class="text-[11px] uppercase font-black text-neutral-700 block">3. Subtono</span>
-                  <strong class="text-base sm:text-lg font-black text-black">${escapeHtml(tone.short)}</strong>
-                </div>
+              <div class="text-right shrink-0 tabular-nums">
+                <div class="text-2xl font-black leading-none">${dist}</div>
+                ${card ? `<div class="text-lg font-black"><span style="display:inline-block;transform:rotate(${brg}deg)">↑</span> ${card}</div>` : ''}
               </div>
+            </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="flex flex-wrap gap-2 font-bold text-neutral-800">
-                  ${r.dmr_id ? `<span>DMR ID: ${r.dmr_id}${r.dmr_cc != null ? ` CC${r.dmr_cc}` : ''}</span>` : ''}
-                  ${r.echolink_node ? `<span>EchoLink: #${r.echolink_node}</span>` : ''}
-                  ${(r.sources || []).length >= 2 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-200 border border-black text-black font-black">✓ Confirmado (${r.sources.length} fuentes)</span>` : `<span>Fuente: ${escapeHtml(r.primary_source)}</span>`}
-                </div>
-                <div class="flex flex-wrap gap-2">
-                  <button type="button" data-guide-id="${r.id}" class="guide-btn px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white border-2 border-black font-black text-xs">
-                    Cómo programar
-                  </button>
-                  <button type="button" data-copy-id="${r.id}" class="copy-btn px-3 py-2 rounded-xl border-2 border-black bg-white hover:bg-neutral-200 text-black font-black text-xs">
-                    Copiar
-                  </button>
-                  <button type="button" data-rep-id="${r.id}" data-rep-cs="${escapeHtml(r.callsign)}" class="report-btn px-3 py-2 rounded-xl border-2 border-black bg-white hover:bg-neutral-200 text-black font-black text-xs">
-                    Reportar
-                  </button>
-                </div>
+            <!-- 4 PARÁMETROS DE RADIO EN GRANDE (directo al grano, sin texto de relleno) -->
+            <div class="grid grid-cols-2 gap-2 tabular-nums">
+              <div class="border-2 border-black rounded-lg p-2 bg-neutral-100">
+                <div class="text-xs font-black">RX</div>
+                <div class="text-2xl sm:text-3xl font-black leading-tight">${rx > 0 ? rx.toFixed(4) : '—'}</div>
               </div>
-            </article>
-          `;
-        })
-        .join('');
+              <div class="border-2 border-black rounded-lg p-2 bg-neutral-100">
+                <div class="text-xs font-black">TX (${esc(sh)})</div>
+                <div class="text-2xl sm:text-3xl font-black leading-tight">${tx ? tx.toFixed(4) : 'SIMPLEX'}</div>
+              </div>
+              <div class="border-2 border-black rounded-lg p-2 bg-neutral-100">
+                <div class="text-xs font-black">TONO</div>
+                <div class="text-2xl font-black leading-tight">${esc(tone)}</div>
+              </div>
+              <div class="border-2 border-black rounded-lg p-2 bg-neutral-100">
+                <div class="text-xs font-black">MODO</div>
+                <div class="text-xl font-black leading-tight">${esc(modes)}</div>
+              </div>
+            </div>
 
-      resultsEl.querySelectorAll('.guide-btn').forEach((b) => {
-        b.addEventListener('click', () => {
-          const id = Number((b as HTMLElement).dataset.guideId);
-          const item = lastItems.find((x) => x.id === id);
-          if (item) openRadioGuide(item);
-        });
-      });
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <div class="text-sm font-black tabular-nums truncate">${esc(extraLine || r.locator)}</div>
+              <div class="flex gap-2 shrink-0">
+                <button type="button" data-copy-id="${r.id}" class="copy-btn px-4 py-2 rounded-lg border-2 border-black bg-black text-white font-black text-base">COPIAR</button>
+                <button type="button" data-rep-id="${r.id}" data-rep-cs="${esc(r.callsign)}" class="report-btn px-3 py-2 rounded-lg border-2 border-black bg-white text-black font-black text-base">!</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
 
       resultsEl.querySelectorAll('.copy-btn').forEach((b) => {
         b.addEventListener('click', async () => {
-          const id = Number((b as HTMLElement).dataset.copyId);
-          const item = lastItems.find((x) => x.id === id);
+          const item = lastItems.find((x) => x.id === Number((b as HTMLElement).dataset.copyId));
           if (!item) return;
           try {
-            await navigator.clipboard.writeText(buildCopyText(item));
-            b.textContent = '¡Copiado!';
-            setTimeout(() => (b.textContent = 'Copiar'), 1200);
+            await navigator.clipboard.writeText(copyString(item));
+            b.textContent = 'OK';
+            setTimeout(() => (b.textContent = 'COPIAR'), 1200);
           } catch {}
         });
       });
@@ -503,7 +341,7 @@ import 'leaflet/dist/leaflet.css';
         b.addEventListener('click', () => {
           const el = b as HTMLElement;
           (document.getElementById('report-repeater-id') as HTMLInputElement).value = el.dataset.repId || '';
-          document.getElementById('report-target')!.textContent = `Repetidor: ${el.dataset.repCs}`;
+          document.getElementById('report-target')!.textContent = el.dataset.repCs || '';
           reportDialog.showModal();
         });
       });
@@ -520,24 +358,23 @@ import 'leaflet/dist/leaflet.css';
       if (view === 'map') {
         mapPanel.classList.remove('hidden');
         resultsEl.classList.add('hidden');
-        viewMapBtn.classList.add('bg-black', 'text-white');
-        viewMapBtn.classList.remove('bg-white', 'text-black');
-        viewListBtn.classList.add('bg-white', 'text-black');
-        viewListBtn.classList.remove('bg-black', 'text-white');
+        viewMapBtn.classList.replace('bg-white', 'bg-black');
+        viewMapBtn.classList.replace('text-black', 'text-white');
+        viewListBtn.classList.replace('bg-black', 'bg-white');
+        viewListBtn.classList.replace('text-white', 'text-black');
         renderMap(filteredItems());
       } else {
         mapPanel.classList.add('hidden');
         resultsEl.classList.remove('hidden');
-        viewListBtn.classList.add('bg-black', 'text-white');
-        viewListBtn.classList.remove('bg-white', 'text-black');
-        viewMapBtn.classList.add('bg-white', 'text-black');
-        viewMapBtn.classList.remove('bg-black', 'text-white');
+        viewListBtn.classList.replace('bg-white', 'bg-black');
+        viewListBtn.classList.replace('text-black', 'text-white');
+        viewMapBtn.classList.replace('bg-black', 'bg-white');
+        viewMapBtn.classList.replace('text-white', 'text-black');
       }
     }
 
     function updateNetBadge() {
       if (!navigator.onLine) {
-        netBadge.textContent = 'Sin conexión — usando paquetes offline guardados en IndexedDB.';
         netBadge.classList.remove('hidden');
       } else {
         netBadge.classList.add('hidden');
@@ -552,8 +389,8 @@ import 'leaflet/dist/leaflet.css';
       currentCoords = { lat, lon };
       const radius = Number(radiusSel.value || '80');
       chirpBtn.href = `/api/v1/export/chirp.csv?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&radius_km=${radius}`;
-      const where = label || `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
-      statusLine.textContent = `Buscando en ${radius} km alrededor de ${where}...`;
+      const where = label || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+      statusLine.textContent = `BUSCANDO ${where}...`;
 
       if (navigator.onLine) {
         try {
@@ -562,7 +399,7 @@ import 'leaflet/dist/leaflet.css';
           if (resp.ok) {
             const data = await resp.json();
             lastItems = data.repeaters || [];
-            statusLine.textContent = `${data.count} repetidores en ${radius} km alrededor de ${where}`;
+            statusLine.textContent = `${data.count} EN ${radius} KM (${where})`;
             renderAll();
             return;
           }
@@ -571,7 +408,7 @@ import 'leaflet/dist/leaflet.css';
 
       const local = await getLocalRepeaters();
       if (!local.length) {
-        statusLine.textContent = 'Sin datos offline. Descarga tu país en la pestaña Offline.';
+        statusLine.textContent = 'DESCARGA OFFLINE PRIMERO';
         lastItems = [];
         renderAll();
         return;
@@ -579,51 +416,33 @@ import 'leaflet/dist/leaflet.css';
       const computed: NearbyItem[] = [];
       for (const r of local) {
         const d = haversineKm(lat, lon, r.lat, r.lon);
-        if (d <= radius) {
-          computed.push({ ...r, distance_km: d, bearing_deg: bearingDeg(lat, lon, r.lat, r.lon) });
-        }
+        if (d <= radius) computed.push({ ...r, distance_km: d, bearing_deg: bearingDeg(lat, lon, r.lat, r.lon) });
       }
       computed.sort((a, b) => (a.distance_km || 0) - (b.distance_km || 0));
       lastItems = computed.slice(0, 200);
-      statusLine.textContent = `${lastItems.length} repetidores en ${radius} km (offline)`;
+      statusLine.textContent = `${lastItems.length} OFFLINE EN ${radius} KM`;
       renderAll();
     }
 
     document.getElementById('btn-gps')!.addEventListener('click', () => {
-      if (!navigator.geolocation) {
-        statusLine.textContent = 'Tu navegador no soporta GPS. Usa uno de los atajos de ciudad.';
-        return;
-      }
-      statusLine.textContent = 'Obteniendo ubicación GPS...';
+      if (!navigator.geolocation) { statusLine.textContent = 'SIN GPS'; return; }
+      statusLine.textContent = 'GPS...';
       navigator.geolocation.getCurrentPosition(
-        (pos) => loadNearby(pos.coords.latitude, pos.coords.longitude, 'tu ubicación'),
-        (err) => {
-          statusLine.textContent = `No se pudo obtener GPS (${err.message}). Elige una ciudad arriba.`;
-        },
+        (pos) => loadNearby(pos.coords.latitude, pos.coords.longitude, 'GPS'),
+        () => { statusLine.textContent = 'GPS DENEGADO — ELIGE CIUDAD'; },
         { enableHighAccuracy: true, timeout: 10000 }
       );
     });
 
-    document.querySelectorAll('.preset-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const el = btn as HTMLElement;
-        loadNearby(Number(el.dataset.lat), Number(el.dataset.lon), el.dataset.label);
-      });
+    citySel.addEventListener('change', () => {
+      if (!citySel.value) return;
+      const [lat, lon, label] = citySel.value.split(',');
+      loadNearby(Number(lat), Number(lon), label);
     });
 
-    radiusSel.addEventListener('change', () => {
-      if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon);
-    });
-
-    hideHotspotsEl.addEventListener('change', () => {
-      if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon);
-    });
-
-    searchInput.addEventListener('input', () => {
-      searchQuery = searchInput.value;
-      renderAll();
-    });
-
+    radiusSel.addEventListener('change', () => { if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon); });
+    hideHotspotsEl.addEventListener('change', () => { if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon); });
+    searchInput.addEventListener('input', () => { searchQuery = searchInput.value; renderAll(); });
     viewListBtn.addEventListener('click', () => setView('list'));
     viewMapBtn.addEventListener('click', () => setView('map'));
 
@@ -631,39 +450,20 @@ import 'leaflet/dist/leaflet.css';
       chip.addEventListener('click', () => {
         activeMode = (chip as HTMLElement).dataset.mode || 'ALL';
         document.querySelectorAll('.mode-chip').forEach((c) => {
-          c.classList.remove('bg-sky-700', 'text-white');
+          c.classList.remove('bg-black', 'text-white');
           c.classList.add('bg-white', 'text-black');
         });
-        chip.classList.add('bg-sky-700', 'text-white');
+        chip.classList.add('bg-black', 'text-white');
         chip.classList.remove('bg-white', 'text-black');
         renderAll();
       });
     });
 
-    document.getElementById('rd-close')!.addEventListener('click', () => radioDialog.close());
-    document.getElementById('rd-copy')!.addEventListener('click', async () => {
-      if (!selectedRepeater) return;
-      try {
-        await navigator.clipboard.writeText(buildCopyText(selectedRepeater));
-        const btn = document.getElementById('rd-copy')!;
-        btn.textContent = '✅ ¡Copiado!';
-        setTimeout(() => (btn.textContent = '📋 Copiar parámetros'), 1400);
-      } catch {}
-    });
-    document.getElementById('rd-map')!.addEventListener('click', () => {
-      if (!selectedRepeater) return;
-      radioDialog.close();
-      setView('map');
-      const map = ensureMap();
-      map.setView([selectedRepeater.lat, selectedRepeater.lon], 13);
-    });
-
     document.getElementById('report-cancel')!.addEventListener('click', () => reportDialog.close());
     document.getElementById('report-form')!.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const repId = Number((document.getElementById('report-repeater-id') as HTMLInputElement).value);
       const payload = {
-        repeater_id: repId || null,
+        repeater_id: Number((document.getElementById('report-repeater-id') as HTMLInputElement).value) || null,
         report_type: (document.getElementById('report-type') as HTMLSelectElement).value,
         reporter_callsign: (document.getElementById('report-callsign') as HTMLInputElement).value || null,
         comment: (document.getElementById('report-comment') as HTMLTextAreaElement).value || null,
@@ -671,20 +471,12 @@ import 'leaflet/dist/leaflet.css';
       };
       if (navigator.onLine) {
         try {
-          const resp = await fetch('/api/v1/reports', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          });
-          if (resp.ok) {
-            statusLine.textContent = '¡Gracias! Reporte enviado a revisión.';
-            reportDialog.close();
-            return;
-          }
+          const resp = await fetch('/api/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          if (resp.ok) { statusLine.textContent = 'REPORTE ENVIADO'; reportDialog.close(); return; }
         } catch {}
       }
       await enqueueReport(payload);
-      statusLine.textContent = 'Sin conexión: reporte guardado en cola para enviarse al volver online.';
+      statusLine.textContent = 'REPORTE EN COLA OFFLINE';
       reportDialog.close();
     });
   </script>
