@@ -50,43 +50,23 @@ import 'leaflet/dist/leaflet.css';
         </button>
       </div>
 
-      <!-- Panel desplegable de filtros secundarios -->
-      <div id="filters-panel" class="hidden bg-white rounded-2xl border border-neutral-200 p-4 space-y-3 shadow-sm">
-        <div class="grid grid-cols-2 gap-2.5">
-          <label class="block text-xs font-semibold text-neutral-600">
-            Radio
-            <select id="radius-select" class="mt-1 w-full min-h-11 px-3 rounded-xl bg-neutral-100 text-neutral-950 text-sm font-bold">
-              <option value="25">25 km</option>
-              <option value="50">50 km</option>
-              <option value="80" selected>80 km</option>
-              <option value="150">150 km</option>
-              <option value="300">300 km</option>
-            </select>
-          </label>
-          <label class="block text-xs font-semibold text-neutral-600">
-            Ir a ciudad
-            <select id="city-select" class="mt-1 w-full min-h-11 px-3 rounded-xl bg-neutral-100 text-neutral-950 text-sm font-bold">
-              <option value="">Elegir…</option>
-              <option value="40.4168,-3.7038,Madrid">Madrid</option>
-              <option value="39.4699,-0.3763,Valencia">Valencia</option>
-              <option value="41.3874,2.1686,Barcelona">Barcelona</option>
-              <option value="37.3891,-5.9845,Sevilla">Sevilla</option>
-              <option value="43.2630,-2.9350,Bilbao">Bilbao</option>
-              <option value="38.7223,-9.1393,Lisboa">Lisboa</option>
-              <option value="48.8566,2.3522,París">París</option>
-            </select>
-          </label>
-        </div>
+      <!-- Panel desplegable de filtros secundarios (sin ciudad duplicada ni exportación CHIRP) -->
+      <div id="filters-panel" class="hidden bg-white rounded-2xl border border-neutral-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <label class="inline-flex items-center gap-2 text-sm font-semibold text-neutral-700">
+          Radio
+          <select id="radius-select" class="min-h-10 px-3 rounded-xl bg-neutral-100 text-neutral-950 text-sm font-bold">
+            <option value="25">25 km</option>
+            <option value="50">50 km</option>
+            <option value="80" selected>80 km</option>
+            <option value="150">150 km</option>
+            <option value="300">300 km</option>
+          </select>
+        </label>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <label class="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 cursor-pointer select-none">
-            <input id="hide-hotspots" type="checkbox" checked class="w-4 h-4 accent-neutral-950" />
-            Ocultar hotspots 1W
-          </label>
-          <a id="btn-chirp" href="/api/v1/export/chirp.csv?country=ES" class="px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-bold">
-            Exportar CSV CHIRP
-          </a>
-        </div>
+        <label class="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 cursor-pointer select-none">
+          <input id="hide-hotspots" type="checkbox" checked class="w-4 h-4 accent-neutral-950" />
+          Ocultar hotspots 1W
+        </label>
       </div>
 
       <!-- Strip horizontal de modos sin bordes -->
@@ -100,10 +80,15 @@ import 'leaflet/dist/leaflet.css';
       </div>
     </div>
 
-    <!-- Línea de estado discreta -->
-    <p id="status-line" class="text-sm font-medium text-neutral-600 px-1">
-      Pulsa «Cerca de mí» o abre Filtros para elegir una ciudad.
-    </p>
+    <!-- Línea de estado + Exportar CHIRP fuera de Filtros -->
+    <div class="flex items-center justify-between gap-2 px-1">
+      <p id="status-line" class="text-sm font-medium text-neutral-600 truncate">
+        Pulsa «Cerca de mí» para empezar.
+      </p>
+      <a id="btn-chirp" href="/api/v1/export/chirp.csv?country=ES" class="shrink-0 text-sm font-bold text-neutral-900 hover:underline">
+        Exportar CHIRP
+      </a>
+    </div>
 
     <!-- Vista Mapa (Leaflet + OpenStreetMap libre) -->
     <div id="map-panel" class="hidden bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
@@ -162,7 +147,6 @@ import 'leaflet/dist/leaflet.css';
     const filtersPanel = document.getElementById('filters-panel')!;
     const filtersSummary = document.getElementById('filters-summary')!;
     const radiusSel = document.getElementById('radius-select') as HTMLSelectElement;
-    const citySel = document.getElementById('city-select') as HTMLSelectElement;
     const searchInput = document.getElementById('search-input') as HTMLInputElement;
     const hideHotspotsEl = document.getElementById('hide-hotspots') as HTMLInputElement;
     const chirpBtn = document.getElementById('btn-chirp') as HTMLAnchorElement;
@@ -257,7 +241,7 @@ import 'leaflet/dist/leaflet.css';
       if (currentCoords) {
         if (userMarker) userMarker.remove();
         userMarker = L.circleMarker([currentCoords.lat, currentCoords.lon], {
-          radius: 9, color: '#ffffff', weight: 3, fillColor: '#2563eb', fillOpacity: 1,
+          radius: 9, color: '#09090b', weight: 2.5, fillColor: '#1d4ed8', fillOpacity: 1,
         }).bindPopup('<strong>Tu ubicación</strong>').addTo(map);
       }
       for (const r of items) {
@@ -265,14 +249,15 @@ import 'leaflet/dist/leaflet.css';
         const tx = txOf(r);
         const tone = toneText(r);
         const marker = L.circleMarker([r.lat, r.lon], {
-          radius: 8, color: '#ffffff', weight: 2, fillColor: modeColor(r), fillOpacity: 0.95,
+          radius: 8, color: '#09090b', weight: 2, fillColor: modeColor(r), fillOpacity: 1,
         });
         marker.bindPopup(`
           <div style="font-family:system-ui,sans-serif;color:#09090b;min-width:175px">
             <div style="font-size:17px;font-weight:900">${esc(r.callsign)}</div>
             <div style="font-size:20px;font-weight:900;font-family:monospace">${rx > 0 ? rx.toFixed(4) : '—'} MHz</div>
             <div style="font-size:13px;color:#404040;margin-top:2px">TX ${tx ? tx.toFixed(4) : shiftText(r)}${tone ? ' · Tono ' + esc(tone) : ''}</div>
-            <div style="font-size:12px;color:#525252;margin-top:2px">${esc((r.modes || []).join(' / '))}</div>
+            <div style="font-size:12px;color:#525252;margin-top:2px">${esc(r.city || r.locator)}</div>
+            <a href="/repeater/?slug=${encodeURIComponent(r.slug)}" style="display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:#0369a1;text-decoration:underline">Ver detalle y mapa →</a>
           </div>
         `);
         markersLayer.addLayer(marker);
@@ -304,40 +289,42 @@ import 'leaflet/dist/leaflet.css';
         ].filter(Boolean).join(' · ');
 
         return `
-          <article class="bg-white rounded-2xl border border-neutral-200/90 shadow-sm p-4 space-y-2.5">
-            <!-- 1. Identidad + Proximidad -->
-            <div class="flex items-baseline justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                <h2 class="text-xl font-black tracking-tight text-neutral-950">${esc(r.callsign)}</h2>
-                ${modeBadges}
+          <article class="bg-white rounded-2xl border border-neutral-200/90 shadow-sm p-4 space-y-2.5 hover:border-neutral-400 transition">
+            <!-- 1. Identidad + Proximidad (enlace a página de detalle) -->
+            <a href="/repeater/?slug=${encodeURIComponent(r.slug)}" class="block space-y-2.5">
+              <div class="flex items-baseline justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                  <h2 class="text-xl font-black tracking-tight text-neutral-950">${esc(r.callsign)}</h2>
+                  ${modeBadges}
+                </div>
+                ${dist ? `<span class="text-base font-bold tabular-nums text-neutral-700 shrink-0">${dist}${card ? ' · ' + card : ''}</span>` : ''}
               </div>
-              ${dist ? `<span class="text-base font-bold tabular-nums text-neutral-700 shrink-0">${dist}${card ? ' · ' + card : ''}</span>` : ''}
-            </div>
 
-            <!-- 2. Frecuencia RX protagonista + Copiar -->
-            <div class="flex items-center justify-between gap-3 pt-0.5">
-              <div class="flex items-baseline gap-1.5 min-w-0">
+              <!-- 2. Frecuencia RX protagonista -->
+              <div class="flex items-baseline gap-1.5 min-w-0 pt-0.5">
                 <span class="text-4xl font-black font-mono tabular-nums tracking-tight text-neutral-950 leading-none">${rx > 0 ? rx.toFixed(4) : '—'}</span>
                 <span class="text-sm font-semibold text-neutral-500">MHz</span>
               </div>
-              <button type="button" data-copy-id="${r.id}" class="copy-btn min-h-11 px-3.5 rounded-xl bg-neutral-100 text-neutral-900 text-sm font-bold shrink-0 active:bg-neutral-200 transition">
-                Copiar
-              </button>
-            </div>
 
-            <!-- 3. Fila única de parámetros (cero cajas internas) -->
-            <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-base font-mono tabular-nums text-neutral-700">
-              ${tx ? `<span><span class="font-sans text-sm text-neutral-500 mr-1">TX</span>${tx.toFixed(4)}</span><span class="text-neutral-300" aria-hidden="true">·</span>` : ''}
-              <span class="font-bold text-neutral-950">${esc(sh)}</span>
-              ${tone ? `<span class="text-neutral-300" aria-hidden="true">·</span><span><span class="font-sans text-sm text-neutral-500 mr-1">Tono</span><strong class="font-bold text-neutral-950">${esc(tone)}</strong></span>` : ''}
-            </div>
+              <!-- 3. Fila única de parámetros (cero cajas internas) -->
+              <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-base font-mono tabular-nums text-neutral-700">
+                ${tx ? `<span><span class="font-sans text-sm text-neutral-500 mr-1">TX</span>${tx.toFixed(4)}</span><span class="text-neutral-300" aria-hidden="true">·</span>` : ''}
+                <span class="font-bold text-neutral-950">${esc(sh)}</span>
+                ${tone ? `<span class="text-neutral-300" aria-hidden="true">·</span><span><span class="font-sans text-sm text-neutral-500 mr-1">Tono</span><strong class="font-bold text-neutral-950">${esc(tone)}</strong></span>` : ''}
+              </div>
+            </a>
 
-            <!-- 4. Pie discreto -->
+            <!-- 4. Pie con lugar estandarizado + acciones -->
             <div class="flex items-center justify-between gap-2 pt-0.5 text-sm">
-              <span class="text-neutral-600 truncate">${esc(qth)}</span>
-              <button type="button" data-rep-id="${r.id}" data-rep-cs="${esc(r.callsign)}" class="report-btn min-h-9 px-2 -mr-2 rounded-lg text-neutral-500 font-medium hover:text-neutral-900 shrink-0">
-                Reportar
-              </button>
+              <a href="/repeater/?slug=${encodeURIComponent(r.slug)}" class="text-neutral-600 truncate hover:text-neutral-950">${esc(qth)}</a>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-copy-id="${r.id}" class="copy-btn min-h-9 px-3 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-bold active:bg-neutral-200 transition">
+                  Copiar
+                </button>
+                <button type="button" data-rep-id="${r.id}" data-rep-cs="${esc(r.callsign)}" class="report-btn min-h-9 px-2 rounded-lg text-neutral-500 font-medium hover:text-neutral-900">
+                  Reportar
+                </button>
+              </div>
             </div>
           </article>
         `;
@@ -457,23 +444,15 @@ import 'leaflet/dist/leaflet.css';
 
     document.getElementById('btn-gps')!.addEventListener('click', () => {
       if (!navigator.geolocation) {
-        statusLine.textContent = 'GPS no disponible. Elige una ciudad en Filtros.';
+        statusLine.textContent = 'GPS no disponible en este navegador.';
         return;
       }
       statusLine.textContent = 'Obteniendo GPS…';
       navigator.geolocation.getCurrentPosition(
         (pos) => loadNearby(pos.coords.latitude, pos.coords.longitude, 'tu ubicación'),
-        () => { statusLine.textContent = 'No se pudo obtener GPS. Elige una ciudad en Filtros.'; },
+        () => { statusLine.textContent = 'GPS denegado.'; },
         { enableHighAccuracy: true, timeout: 10000 }
       );
-    });
-
-    citySel.addEventListener('change', () => {
-      if (!citySel.value) return;
-      const [lat, lon, label] = citySel.value.split(',');
-      filtersPanel.classList.add('hidden');
-      filtersToggle.setAttribute('aria-expanded', 'false');
-      loadNearby(Number(lat), Number(lon), label);
     });
 
     radiusSel.addEventListener('change', () => {
@@ -481,7 +460,26 @@ import 'leaflet/dist/leaflet.css';
       if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon);
     });
     hideHotspotsEl.addEventListener('change', () => { if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon); });
-    searchInput.addEventListener('input', () => { searchQuery = searchInput.value; renderAll(); });
+    let searchTimer: number | undefined;
+    searchInput.addEventListener('input', () => {
+      searchQuery = searchInput.value;
+      renderAll();
+      // Si hay texto (>= 2 caracteres) y estamos online, buscar en todo el servidor también
+      if (searchQuery.trim().length >= 2 && navigator.onLine && !currentCoords) {
+        clearTimeout(searchTimer);
+        searchTimer = window.setTimeout(async () => {
+          try {
+            const resp = await fetch(`/api/v1/repeaters?q=${encodeURIComponent(searchQuery.trim())}&limit=80`);
+            if (resp.ok) {
+              const data = await resp.json();
+              lastItems = data.repeaters || [];
+              statusLine.textContent = `${lastItems.length} resultados para «${searchQuery.trim()}»`;
+              renderAll();
+            }
+          } catch {}
+        }, 250);
+      }
+    });
     viewListBtn.addEventListener('click', () => setView('list'));
     viewMapBtn.addEventListener('click', () => setView('map'));
 

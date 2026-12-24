@@ -1,0 +1,273 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import 'leaflet/dist/leaflet.css';
+---
+
+<BaseLayout title="Detalle de Repetidor — REP EU">
+  <section class="space-y-3">
+    <a href="/" class="inline-flex items-center gap-1 text-sm font-bold text-neutral-700 hover:text-neutral-950 px-1 py-1">
+      ← Volver
+    </a>
+
+    <div id="detail-root" class="space-y-3">
+      <div class="bg-white rounded-2xl border border-neutral-200 p-6 text-sm font-semibold text-neutral-600">
+        Cargando repetidor…
+      </div>
+    </div>
+
+    <div id="detail-map-card" class="hidden bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
+      <div id="detail-map" class="w-full h-72 z-0"></div>
+    </div>
+  </section>
+
+  <!-- Modal discreto de reporte -->
+  <dialog id="report-dialog" class="rounded-2xl p-0 w-[94vw] max-w-sm bg-white text-neutral-950 shadow-xl backdrop:bg-black/50">
+    <form id="report-form" class="p-5 space-y-3">
+      <div>
+        <div class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Reportar estado</div>
+        <div id="report-target" class="text-xl font-black"></div>
+      </div>
+      <input type="hidden" id="report-repeater-id" />
+      <select id="report-type" class="w-full min-h-11 rounded-xl bg-neutral-100 px-3 text-sm font-bold">
+        <option value="offline">Inactivo / no responde</option>
+        <option value="online">Funciona correctamente</option>
+        <option value="correction">Corregir frecuencia o tono</option>
+      </select>
+      <input id="report-callsign" type="text" maxlength="20" placeholder="Tu indicativo (opcional)" class="w-full min-h-11 rounded-xl bg-neutral-100 px-3 text-sm font-medium uppercase placeholder:normal-case" />
+      <textarea id="report-comment" rows="2" maxlength="400" placeholder="Nota breve…" class="w-full rounded-xl bg-neutral-100 px-3 py-2.5 text-sm font-medium"></textarea>
+      <div class="hidden" aria-hidden="true"><input id="report-website" type="text" tabindex="-1" /></div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="report-cancel" class="min-h-11 px-4 rounded-xl bg-neutral-100 text-neutral-900 text-sm font-bold">Cancelar</button>
+        <button type="submit" class="min-h-11 px-4 rounded-xl bg-neutral-950 text-white text-sm font-bold">Enviar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    import L from 'leaflet';
+    import { enqueueReport, getLocalRepeaters } from '../../lib/offlineDb';
+
+    const root = document.getElementById('detail-root')!;
+    const mapCard = document.getElementById('detail-map-card')!;
+    const reportDialog = document.getElementById('report-dialog') as HTMLDialogElement;
+
+    const params = new URLSearchParams(window.location.search);
+    const key = params.get('slug') || params.get('id') || '';
+
+    const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+    function modeBadgeClass(m: string): string {
+      if (m === 'FM') return 'bg-neutral-900 text-white';
+      if (m === 'DMR') return 'bg-emerald-100 text-emerald-950';
+      if (m === 'D-STAR') return 'bg-violet-100 text-violet-950';
+      if (m === 'C4FM') return 'bg-amber-100 text-amber-950';
+      return 'bg-sky-100 text-sky-950';
+    }
+
+    function modeFill(modes: string[]): string {
+      if (modes.includes('FM')) return '#18181b';
+      if (modes.includes('DMR')) return '#047857';
+      if (modes.includes('D-STAR')) return '#5b21b6';
+      if (modes.includes('C4FM')) return '#b45309';
+      return '#0369a1';
+    }
+
+    async function load() {
+      if (!key) {
+        root.innerHTML = `<div class="bg-white rounded-2xl border border-neutral-200 p-6 text-sm font-semibold">Falta el identificador del repetidor.</div>`;
+        return;
+      }
+
+      let r: Record<string, any> | null = null;
+      if (navigator.onLine) {
+        try {
+          const resp = await fetch(`/api/v1/repeaters/${encodeURIComponent(key)}`);
+          if (resp.ok) r = await resp.json();
+        } catch {}
+      }
+
+      if (!r) {
+        const local = await getLocalRepeaters();
+        r = (local.find((x) => x.slug === key || String(x.id) === key) as unknown as Record<string, any>) || null;
+      }
+
+      if (!r) {
+        root.innerHTML = `<div class="bg-white rounded-2xl border border-neutral-200 p-6 text-sm font-semibold">No se encontró el repetidor.</div>`;
+        return;
+      }
+
+      const rx = Number(r.rx_freq_mhz ?? r.rx ?? 0);
+      const txRaw = r.tx_freq_mhz ?? r.tx;
+      const tx = txRaw != null && Number(txRaw) > 0 ? Number(txRaw) : null;
+      const off = Number(r.offset_mhz ?? r.offset ?? 0);
+      const dup = r.duplex || '';
+      const shift = !dup || Math.abs(off) < 0.0005 ? 'Simplex' : `${dup}${Math.abs(off).toFixed(3)} MHz`;
+      const dcs = r.dcs_code ?? r.dcs ?? null;
+      const tone = dcs ? `DCS ${dcs}` : r.ctcss_tx ? `${Number(r.ctcss_tx).toFixed(1)} Hz` : 'Sin subtono';
+      const modes: string[] = Array.isArray(r.modes) ? r.modes : ['FM'];
+      const sources: string[] = Array.isArray(r.sources) ? r.sources : [r.primary_source || ''];
+      const baseCall = String(r.base_callsign || r.callsign || '').replace(/[-/](R|L)$/i, '');
+      const lat = Number(r.lat);
+      const lon = Number(r.lon);
+      const place = r.city || r.region || r.country_code || '';
+      const copyText = `${r.callsign} RX:${rx > 0 ? rx.toFixed(4) : '-'} TX:${tx ? tx.toFixed(4) : shift} T:${tone} ${modes.join('/')}`.trim();
+
+      document.title = `${r.callsign} — REP EU`;
+
+      const modeBadges = modes
+        .map((m) => `<span class="rounded-md px-2.5 py-0.5 text-xs font-bold ${modeBadgeClass(m)}">${esc(m)}</span>`)
+        .join('');
+
+      const rows: Array<[string, string]> = [
+        ['RX (escucha)', rx > 0 ? `${rx.toFixed(4)} MHz` : '—'],
+        ['TX (transmite)', tx ? `${tx.toFixed(4)} MHz` : 'Simplex'],
+        ['Desplazamiento', shift],
+        ['Subtono', tone],
+        ['Banda', r.band || '—'],
+        ['Lugar', place || '—'],
+        ['Locator', r.locator || '—'],
+        ['Coordenadas', `${lat.toFixed(5)}, ${lon.toFixed(5)}`],
+        ['Estado', r.status === 'active' ? 'Activo' : 'Inactivo'],
+        ['Fuentes', sources.filter(Boolean).join(', ')],
+      ];
+      if (r.dmr_id) rows.push(['DMR ID', String(r.dmr_id)]);
+      if (r.dmr_cc != null) rows.push(['Color Code', String(r.dmr_cc)]);
+      if (r.echolink_node) rows.push(['Nodo EchoLink', `#${r.echolink_node}`]);
+      if (r.power_watts ?? r.power_w) rows.push(['Potencia', `${r.power_watts ?? r.power_w} W`]);
+      if (r.agl_m) rows.push(['Altura antena', `${r.agl_m} m AGL`]);
+      if (r.last_seen_at) rows.push(['Última vez visto', String(r.last_seen_at).slice(0, 10)]);
+      if (r.notes) rows.push(['Notas', String(r.notes)]);
+
+      const refLinks: Array<{ label: string; url: string }> = [
+        {
+          label: 'RepeaterBook',
+          url: `https://www.repeaterbook.com/repeaters/keyword.php?func=result&callsign=${encodeURIComponent(baseCall)}`,
+        },
+        {
+          label: 'QRZ.com',
+          url: `https://www.qrz.com/db/${encodeURIComponent(baseCall)}`,
+        },
+        {
+          label: 'OpenStreetMap',
+          url: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`,
+        },
+      ];
+      if (r.dmr_id) {
+        refLinks.unshift({
+          label: 'BrandMeister',
+          url: `https://brandmeister.network/?page=repeater&id=${encodeURIComponent(String(r.dmr_id))}`,
+        });
+      }
+      if (r.echolink_node) {
+        refLinks.push({
+          label: 'EchoLink',
+          url: 'https://www.echolink.org/links.jsp',
+        });
+      }
+
+      root.innerHTML = `
+        <article class="bg-white rounded-2xl border border-neutral-200 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-3xl font-black tracking-tight text-neutral-950">${esc(r.callsign)}</h1>
+                ${modeBadges}
+                ${sources.length >= 2 ? `<span class="rounded-md bg-emerald-100 text-emerald-900 px-2 py-0.5 text-xs font-bold">✓ ${sources.length} fuentes</span>` : ''}
+              </div>
+              <p class="text-base font-medium text-neutral-600 mt-1">${esc(place)}</p>
+            </div>
+            <div class="text-left sm:text-right">
+              <div class="text-4xl font-black font-mono tabular-nums tracking-tight text-neutral-950 leading-none">${rx > 0 ? rx.toFixed(4) : '—'}</div>
+              <div class="text-sm font-semibold text-neutral-500 mt-1">MHz · ${esc(shift)} · ${esc(tone)}</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="d-copy" type="button" class="min-h-11 px-4 rounded-xl bg-neutral-950 text-white text-sm font-bold">Copiar parámetros</button>
+            <a href="/api/v1/export/chirp.csv?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&radius_km=5" class="min-h-11 px-4 inline-flex items-center rounded-xl bg-neutral-100 text-neutral-900 text-sm font-bold hover:bg-neutral-200">Exportar CHIRP</a>
+            <button id="d-report" type="button" class="min-h-11 px-4 rounded-xl bg-neutral-100 text-neutral-700 text-sm font-semibold hover:bg-neutral-200">Reportar</button>
+          </div>
+        </article>
+
+        <div class="bg-white rounded-2xl border border-neutral-200 shadow-sm divide-y divide-neutral-200">
+          ${rows.map(([k, v]) => `
+            <div class="px-4 py-3 flex items-baseline justify-between gap-4 text-sm">
+              <span class="text-neutral-500 font-medium shrink-0">${esc(k)}</span>
+              <span class="text-neutral-950 font-semibold font-mono tabular-nums text-right break-words">${esc(v)}</span>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="bg-white rounded-2xl border border-neutral-200 shadow-sm p-4 space-y-2.5">
+          <h2 class="text-sm font-bold text-neutral-950">Referencias externas</h2>
+          <div class="flex flex-wrap gap-2">
+            ${refLinks.map((l) => `
+              <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="min-h-10 px-3.5 inline-flex items-center rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-semibold">
+                ${esc(l.label)} ↗
+              </a>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      // Mapa de ubicación (sin color blanco en el marcador)
+      if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+        mapCard.classList.remove('hidden');
+        const map = L.map('detail-map', { zoomControl: true }).setView([lat, lon], 12);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '&copy; OpenStreetMap',
+        }).addTo(map);
+        L.circleMarker([lat, lon], {
+          radius: 10,
+          color: '#09090b',
+          weight: 2.5,
+          fillColor: modeFill(modes),
+          fillOpacity: 1,
+        }).bindPopup(`<strong>${esc(r.callsign)}</strong><br/>${esc(place)}`).addTo(map);
+        setTimeout(() => map.invalidateSize(), 80);
+      }
+
+      document.getElementById('d-copy')!.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget as HTMLButtonElement;
+        try {
+          await navigator.clipboard.writeText(copyText);
+          btn.textContent = '✓ Copiado';
+          btn.classList.replace('bg-neutral-950', 'bg-emerald-700');
+          setTimeout(() => {
+            btn.textContent = 'Copiar parámetros';
+            btn.classList.replace('bg-emerald-700', 'bg-neutral-950');
+          }, 1300);
+        } catch {}
+      });
+
+      document.getElementById('d-report')!.addEventListener('click', () => {
+        (document.getElementById('report-repeater-id') as HTMLInputElement).value = String(r!.id || '');
+        document.getElementById('report-target')!.textContent = r!.callsign;
+        reportDialog.showModal();
+      });
+    }
+
+    document.getElementById('report-cancel')!.addEventListener('click', () => reportDialog.close());
+    document.getElementById('report-form')!.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        repeater_id: Number((document.getElementById('report-repeater-id') as HTMLInputElement).value) || null,
+        report_type: (document.getElementById('report-type') as HTMLSelectElement).value,
+        reporter_callsign: (document.getElementById('report-callsign') as HTMLInputElement).value || null,
+        comment: (document.getElementById('report-comment') as HTMLTextAreaElement).value || null,
+        website: (document.getElementById('report-website') as HTMLInputElement).value || null,
+      };
+      if (navigator.onLine) {
+        try {
+          const resp = await fetch('/api/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          if (resp.ok) { reportDialog.close(); return; }
+        } catch {}
+      }
+      await enqueueReport(payload);
+      reportDialog.close();
+    });
+
+    load();
+  </script>
+</BaseLayout>

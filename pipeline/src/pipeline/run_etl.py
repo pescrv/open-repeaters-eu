@@ -21,6 +21,7 @@ from pipeline.connectors.hearham import HearHamConnector
 from pipeline.connectors.oevsv_stub import OevsvConnector
 from pipeline.db import ensure_migrated, open_db
 from pipeline.dedup import OVERRIDABLE_FIELDS, make_dedup_key, merge_records
+from pipeline.normalizers.places import GeoNamesPlacemap
 
 logger = logging.getLogger("pipeline.etl")
 
@@ -190,7 +191,10 @@ def _record_from_normalized_json(raw_json: str) -> NormalizedRecord:
     return NormalizedRecord(**data, raw_payload={})
 
 
-def rebuild_repeaters_and_apply_overrides(conn: sqlite3.Connection) -> dict[str, int]:
+def rebuild_repeaters_and_apply_overrides(
+    conn: sqlite3.Connection,
+    placemap: GeoNamesPlacemap | None = None,
+) -> dict[str, int]:
     """Reconstruye `repeaters` desde `source_records` activos, preservando slugs y reaplicando `overrides`."""
     rows = conn.execute(
         "SELECT id, source_name, external_id, normalized_payload FROM source_records WHERE is_active = 1"
@@ -219,6 +223,14 @@ def rebuild_repeaters_and_apply_overrides(conn: sqlite3.Connection) -> dict[str,
             src_ids = [sr_id for sr_id, _ in items]
             recs = [rec for _, rec in items]
             merged = merge_records(dedup_key, recs)
+
+            # Estandarizar lugar geográfico ('Cullera, Valencia') desde GeoNames offline
+            if placemap and placemap.count > 0:
+                std_city, std_region = placemap.lookup(merged["lat"], merged["lon"])
+                if std_city:
+                    merged["city"] = std_city
+                if std_region:
+                    merged["region"] = std_region
 
             if dedup_key in existing_by_key:
                 rep_id, stable_slug = existing_by_key[dedup_key]
@@ -330,7 +342,9 @@ def run_all(cfg: PipelineConfig, only_source: str | None = None, full_refresh: b
                 )
                 results.append({"source": connector.name, "status": "failed", "error": str(exc)})
 
-        merge_stats = rebuild_repeaters_and_apply_overrides(conn)
+        placemap = GeoNamesPlacemap()
+        placemap.load_from_cache(cfg.raw_cache_dir, user_agent=cfg.user_agent)
+        merge_stats = rebuild_repeaters_and_apply_overrides(conn, placemap=placemap)
         manifest = generate_bundles(conn, cfg.bundles_dir)
         logger.info("Merge stats: %s | Bundles generated: %s", merge_stats, list(manifest["bundles"].keys()))
         return {"connectors": results, "merge": merge_stats, "manifest_generated_at": manifest["generated_at"]}
