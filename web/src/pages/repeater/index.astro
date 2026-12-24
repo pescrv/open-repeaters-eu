@@ -140,16 +140,12 @@ import 'leaflet/dist/leaflet.css';
 
       const refLinks: Array<{ label: string; url: string }> = [
         {
-          label: 'RepeaterBook',
-          url: `https://www.repeaterbook.com/repeaters/keyword.php?func=result&callsign=${encodeURIComponent(baseCall)}`,
+          label: 'RepeaterBook (EU)',
+          url: `https://www.repeaterbook.com/row_repeaters/keyword.php?func=result&callsign=${encodeURIComponent(baseCall)}`,
         },
         {
           label: 'QRZ.com',
           url: `https://www.qrz.com/db/${encodeURIComponent(baseCall)}`,
-        },
-        {
-          label: 'OpenStreetMap',
-          url: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`,
         },
       ];
       if (r.dmr_id) {
