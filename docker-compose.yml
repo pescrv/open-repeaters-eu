@@ -1,0 +1,81 @@
+services:
+  pipeline:
+    build:
+      context: .
+      dockerfile: pipeline/Dockerfile
+    container_name: open-repeaters-pipeline
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      DB_PATH: /data/db/repeaters.db
+      RAW_CACHE_DIR: /data/raw_cache
+      BUNDLES_DIR: /data/bundles
+      BACKUPS_DIR: /data/backups
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /data/db/repeaters.db"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: open-repeaters-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      DB_PATH: /data/db/repeaters.db
+      BUNDLES_DIR: /data/bundles
+    volumes:
+      - ./data:/data
+    depends_on:
+      pipeline:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        PUBLIC_ADS_ENABLED: ${ADS_ENABLED:-false}
+        PUBLIC_CHIRP_EXPORT_PRO_GATE: ${CHIRP_EXPORT_PRO_GATE:-false}
+        PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:8080}
+    container_name: open-repeaters-web
+    restart: unless-stopped
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+    volumes:
+      - ./data/bundles:/usr/share/nginx/html/bundles:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  backup:
+    image: alpine:3.21
+    container_name: open-repeaters-backup
+    profiles: ["backup"]
+    env_file:
+      - .env
+    volumes:
+      - ./data:/data
+      - ./scripts/backup_db.sh:/usr/local/bin/backup_db.sh:ro
+    entrypoint: ["/bin/sh", "-c", "apk add --no-cache sqlite gzip bash >/dev/null && /usr/local/bin/backup_db.sh"]

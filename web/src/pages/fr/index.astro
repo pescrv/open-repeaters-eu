@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Repetidores de Radioaficionado en Francia (FR)" description="Listado abierto de repetidores FM, DMR, D-STAR, C4FM y EchoLink en Francia.">
+  <section class="space-y-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+      <h1 class="text-2xl font-bold">Repetidores en Francia (FR)</h1>
+      <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+        Datos abiertos de HearHam, BrandMeister y EchoLink. Exportar <a href="/api/v1/export/chirp.csv?country=FR" class="underline text-sky-400">CHIRP CSV</a>.
+      </p>
+    </div>
+    <div id="country-list" class="grid gap-2">
+      <p class="text-sm text-slate-500">Cargando repetidores de Francia...</p>
+    </div>
+  </section>
+  <script is:inline define:vars={{ cc: 'FR' }}>
+    fetch(`/api/v1/repeaters?country=${cc}&limit=100`)
+      .then((r) => r.json())
+      .then((data) => {
+        const el = document.getElementById('country-list');
+        const rows = data.repeaters || [];
+        if (!rows.length) {
+          el.innerHTML = '<p class="text-sm text-slate-500">Sin datos cargados todavía. Ejecuta el ETL.</p>';
+          return;
+        }
+        el.innerHTML = rows
+          .map(
+            (r) => `<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex justify-between items-center text-sm">
+              <div><strong>${r.callsign}</strong> · <span class="text-slate-500">${r.city || r.locator}</span></div>
+              <div class="tabular-nums text-xs">${r.rx_freq_mhz > 0 ? r.rx_freq_mhz.toFixed(4) + ' MHz' : ''} ${r.duplex || ''} · ${(r.modes || []).join('/')}</div>
+            </div>`
+          )
+          .join('');
+      })
+      .catch(() => {
+        document.getElementById('country-list').innerHTML = '<p class="text-sm text-slate-500">No disponible sin conexión.</p>';
+      });
+  </script>
+</BaseLayout>

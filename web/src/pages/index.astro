@@ -1,0 +1,315 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Repetidores Cerca de Mí — Directorio Abierto Europa">
+  <section class="space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <div>
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white">Repetidores cerca de mí</h1>
+        <p id="status-line" class="text-sm text-slate-600 dark:text-slate-400">
+          Pulsa GPS para ordenar por distancia y rumbo (funciona online y offline).
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button
+          id="btn-gps"
+          type="button"
+          class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition"
+        >
+          📍 Usar mi GPS
+        </button>
+        <a
+          id="btn-chirp"
+          href="/api/v1/export/chirp.csv?country=ES"
+          class="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium"
+        >
+          Exportar CHIRP CSV
+        </a>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button data-mode="ALL" class="mode-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-500 text-slate-950">Todos</button>
+      <button data-mode="FM" class="mode-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">FM</button>
+      <button data-mode="DMR" class="mode-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">DMR</button>
+      <button data-mode="D-STAR" class="mode-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">D-STAR</button>
+      <button data-mode="C4FM" class="mode-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">C4FM</button>
+      <button data-mode="EchoLink" class="mode-chip px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">EchoLink</button>
+
+      <select
+        id="radius-select"
+        aria-label="Radio de búsqueda"
+        class="ml-auto px-3 py-1.5 rounded-lg text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+      >
+        <option value="30">30 km</option>
+        <option value="80" selected>80 km</option>
+        <option value="150">150 km</option>
+        <option value="300">300 km</option>
+      </select>
+    </div>
+
+    <div id="net-badge" class="hidden text-xs rounded-lg px-3 py-2 bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 border border-amber-300 dark:border-amber-800"></div>
+
+    <div id="results" class="grid gap-3">
+      <div class="text-sm text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+        Pulsa <strong>Usar mi GPS</strong> o selecciona una región (<a href="/es/" class="underline text-sky-400">España</a>, <a href="/pt/" class="underline text-sky-400">Portugal</a>, <a href="/fr/" class="underline text-sky-400">Francia</a>).
+        Para uso sin cobertura en montaña, descarga antes el paquete de tu país en <a href="/offline/" class="underline text-sky-400">Offline</a>.
+      </div>
+    </div>
+  </section>
+
+  <!-- Modal de reporte comunitario -->
+  <dialog id="report-dialog" class="rounded-2xl p-0 w-full max-w-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 backdrop:bg-slate-950/70">
+    <form id="report-form" class="p-5 space-y-3">
+      <h2 class="text-lg font-bold">Reportar cambio o estado</h2>
+      <p id="report-target" class="text-xs text-slate-500 dark:text-slate-400"></p>
+      <input type="hidden" id="report-repeater-id" />
+      <label class="block text-xs font-semibold">
+        Tipo de reporte
+        <select id="report-type" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+          <option value="offline">Inactivo / Fuera de servicio</option>
+          <option value="online">Activo / Funcionando</option>
+          <option value="correction">Corrección de datos</option>
+        </select>
+      </label>
+      <label class="block text-xs font-semibold">
+        Tu indicativo (opcional)
+        <input id="report-callsign" type="text" maxlength="20" placeholder="EA4..." class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm uppercase" />
+      </label>
+      <label class="block text-xs font-semibold">
+        Detalle / Observación
+        <textarea id="report-comment" rows="3" maxlength="500" placeholder="Subtono real, QRV, nota..." class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"></textarea>
+      </label>
+      <div class="hidden" aria-hidden="true">
+        <input id="report-website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="report-cancel" class="px-3 py-2 rounded-lg text-sm border border-slate-300 dark:border-slate-700">Cancelar</button>
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-sky-500 text-slate-950">Enviar reporte</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    import { bearingDeg, cardinalLabel, haversineKm } from '../lib/geo';
+    import { enqueueReport, flushReportQueue, getLocalRepeaters, type RepeaterItem } from '../lib/offlineDb';
+
+    type NearbyItem = RepeaterItem & { distance_km?: number; bearing_deg?: number };
+
+    let currentCoords: { lat: number; lon: number } | null = null;
+    let activeMode = 'ALL';
+    let lastItems: NearbyItem[] = [];
+
+    const statusLine = document.getElementById('status-line')!;
+    const resultsEl = document.getElementById('results')!;
+    const netBadge = document.getElementById('net-badge')!;
+    const radiusSel = document.getElementById('radius-select') as HTMLSelectElement;
+    const chirpBtn = document.getElementById('btn-chirp') as HTMLAnchorElement;
+    const dialog = document.getElementById('report-dialog') as HTMLDialogElement;
+
+    function updateNetBadge() {
+      if (!navigator.onLine) {
+        netBadge.textContent = 'Sin conexión — usando paquetes offline guardados en IndexedDB.';
+        netBadge.classList.remove('hidden');
+      } else {
+        netBadge.classList.add('hidden');
+        flushReportQueue().catch(() => {});
+      }
+    }
+    window.addEventListener('online', updateNetBadge);
+    window.addEventListener('offline', updateNetBadge);
+    updateNetBadge();
+
+    function escapeHtml(s: string): string {
+      return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+    }
+
+    function renderItems(items: NearbyItem[]) {
+      const filtered = activeMode === 'ALL' ? items : items.filter((r) => (r.modes || []).includes(activeMode));
+      if (!filtered.length) {
+        resultsEl.innerHTML = `<div class="text-sm text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">No se encontraron repetidores para este filtro/radio.</div>`;
+        return;
+      }
+
+      resultsEl.innerHTML = filtered
+        .map((r) => {
+          const rx = Number(r.rx || (r as unknown as Record<string, number>).rx_freq_mhz || 0);
+          const tx = r.tx ?? (r as unknown as Record<string, number | null>).tx_freq_mhz ?? null;
+          const dup = r.duplex || '';
+          const off = r.offset ?? (r as unknown as Record<string, number | null>).offset_mhz ?? 0;
+          const ctcssTx = r.ctcss_tx;
+          const dcs = r.dcs ?? (r as unknown as Record<string, string | null>).dcs_code ?? null;
+          const toneStr = dcs ? `DCS ${dcs}` : ctcssTx ? `CTCSS ${ctcssTx.toFixed(1)}` : 'Sin subtono';
+          const distStr = r.distance_km != null ? `${r.distance_km.toFixed(1)} km` : '—';
+          const brg = r.bearing_deg ?? 0;
+          const card = r.bearing_deg != null ? cardinalLabel(brg) : '';
+          const modesBadges = (r.modes || [])
+            .map((m) => `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-200 dark:bg-slate-800">${escapeHtml(m)}</span>`)
+            .join('');
+          const copyText = `${r.callsign} ${rx > 0 ? rx.toFixed(4) : ''} ${dup}${off ? Math.abs(off).toFixed(3) : ''} ${toneStr}`.trim();
+
+          return `
+            <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">${escapeHtml(r.callsign)}</h2>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-500/20 text-sky-700 dark:text-sky-300">${escapeHtml(r.band)}</span>
+                    ${modesBadges}
+                  </div>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">${escapeHtml(r.city || r.country_code)} · ${escapeHtml(r.locator)}</p>
+                </div>
+                <div class="text-right shrink-0 tabular-nums">
+                  <div class="text-base font-bold text-slate-900 dark:text-white">${distStr}</div>
+                  ${r.bearing_deg != null ? `<div class="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-end gap-1"><span style="display:inline-block;transform:rotate(${brg}deg)">↑</span> ${Math.round(brg)}° ${card}</div>` : ''}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums bg-slate-50 dark:bg-slate-950 rounded-xl p-2.5 border border-slate-200 dark:border-slate-800">
+                <div><span class="text-slate-500 block">RX</span><strong class="text-sm">${rx > 0 ? rx.toFixed(4) : 'N/D'} MHz</strong></div>
+                <div><span class="text-slate-500 block">TX / Shift</span><strong>${tx ? `${tx.toFixed(4)}` : 'Simplex'} ${dup}</strong></div>
+                <div><span class="text-slate-500 block">Tono</span><strong>${escapeHtml(toneStr)}</strong></div>
+                <div><span class="text-slate-500 block">Fuente</span><strong>${escapeHtml(r.primary_source)}</strong></div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <div class="flex flex-wrap gap-2">
+                  ${r.dmr_id ? `<span>DMR ID: <strong>${r.dmr_id}</strong>${r.dmr_cc != null ? ` CC${r.dmr_cc}` : ''}</span>` : ''}
+                  ${r.echolink_node ? `<span>EchoLink: <strong>#${r.echolink_node}</strong></span>` : ''}
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" data-copy="${escapeHtml(copyText)}" class="copy-btn px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium">Copiar</button>
+                  <button type="button" data-rep-id="${r.id}" data-rep-cs="${escapeHtml(r.callsign)}" class="report-btn px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium">Reportar</button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      resultsEl.querySelectorAll('.copy-btn').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const text = (b as HTMLElement).dataset.copy || '';
+          try {
+            await navigator.clipboard.writeText(text);
+            b.textContent = '¡Copiado!';
+            setTimeout(() => (b.textContent = 'Copiar'), 1200);
+          } catch {}
+        });
+      });
+
+      resultsEl.querySelectorAll('.report-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          const el = b as HTMLElement;
+          (document.getElementById('report-repeater-id') as HTMLInputElement).value = el.dataset.repId || '';
+          document.getElementById('report-target')!.textContent = `Repetidor: ${el.dataset.repCs}`;
+          dialog.showModal();
+        });
+      });
+    }
+
+    async function loadNearby(lat: number, lon: number) {
+      const radius = Number(radiusSel.value || '80');
+      chirpBtn.href = `/api/v1/export/chirp.csv?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&radius_km=${radius}`;
+      statusLine.textContent = `Buscando en radio de ${radius} km desde ${lat.toFixed(3)}, ${lon.toFixed(3)}...`;
+
+      // Intentar API online primero; si falla o no hay red, leer IndexedDB local
+      if (navigator.onLine) {
+        try {
+          const resp = await fetch(`/api/v1/repeaters/nearby?lat=${lat}&lon=${lon}&radius_km=${radius}&limit=150`);
+          if (resp.ok) {
+            const data = await resp.json();
+            lastItems = data.repeaters || [];
+            statusLine.textContent = `${data.count} repetidores en ${radius} km (API en vivo)`;
+            renderItems(lastItems);
+            return;
+          }
+        } catch {}
+      }
+
+      const local = await getLocalRepeaters();
+      if (!local.length) {
+        statusLine.textContent = 'Sin datos offline. Descarga ES/PT/FR/EU en la pestaña Offline.';
+        renderItems([]);
+        return;
+      }
+      const computed: NearbyItem[] = [];
+      for (const r of local) {
+        const d = haversineKm(lat, lon, r.lat, r.lon);
+        if (d <= radius) {
+          computed.push({ ...r, distance_km: d, bearing_deg: bearingDeg(lat, lon, r.lat, r.lon) });
+        }
+      }
+      computed.sort((a, b) => (a.distance_km || 0) - (b.distance_km || 0));
+      lastItems = computed.slice(0, 150);
+      statusLine.textContent = `${lastItems.length} repetidores en ${radius} km (IndexedDB offline)`;
+      renderItems(lastItems);
+    }
+
+    document.getElementById('btn-gps')!.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        statusLine.textContent = 'Tu navegador no soporta geolocalización.';
+        return;
+      }
+      statusLine.textContent = 'Obteniendo ubicación GPS...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+          loadNearby(currentCoords.lat, currentCoords.lon);
+        },
+        (err) => {
+          statusLine.textContent = `No se pudo obtener GPS (${err.message}). En iOS Safari se requiere HTTPS.`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    radiusSel.addEventListener('change', () => {
+      if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon);
+    });
+
+    document.querySelectorAll('.mode-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        activeMode = (chip as HTMLElement).dataset.mode || 'ALL';
+        document.querySelectorAll('.mode-chip').forEach((c) => {
+          c.classList.remove('bg-sky-500', 'text-slate-950');
+          c.classList.add('bg-slate-200', 'dark:bg-slate-800', 'text-slate-800', 'dark:text-slate-200');
+        });
+        chip.classList.add('bg-sky-500', 'text-slate-950');
+        chip.classList.remove('bg-slate-200', 'dark:bg-slate-800', 'text-slate-800', 'dark:text-slate-200');
+        renderItems(lastItems);
+      });
+    });
+
+    document.getElementById('report-cancel')!.addEventListener('click', () => dialog.close());
+    document.getElementById('report-form')!.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const repId = Number((document.getElementById('report-repeater-id') as HTMLInputElement).value);
+      const payload = {
+        repeater_id: repId || null,
+        report_type: (document.getElementById('report-type') as HTMLSelectElement).value,
+        reporter_callsign: (document.getElementById('report-callsign') as HTMLInputElement).value || null,
+        comment: (document.getElementById('report-comment') as HTMLTextAreaElement).value || null,
+        website: (document.getElementById('report-website') as HTMLInputElement).value || null,
+      };
+      if (navigator.onLine) {
+        try {
+          const resp = await fetch('/api/v1/reports', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (resp.ok) {
+            statusLine.textContent = '¡Gracias! Reporte enviado a revisión.';
+            dialog.close();
+            return;
+          }
+        } catch {}
+      }
+      await enqueueReport(payload);
+      statusLine.textContent = 'Sin conexión: reporte guardado en cola y se enviará automáticamente al volver online.';
+      dialog.close();
+    });
+  </script>
+</BaseLayout>

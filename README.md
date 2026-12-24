@@ -1,0 +1,104 @@
+# Directorio Abierto de Repetidores de Radioaficionado (Europa)
+
+Plataforma web abierta (**PWA offline-first + páginas SEO**) y **self-hosted** con Docker Compose para localizar repetidores de radioaficionado (**FM, DMR, D-STAR, C4FM y EchoLink**) mediante GPS en **España (`ES`)**, **Portugal (`PT`)**, **Francia (`FR`)** y el resto de **Europa**.
+
+Sin suscripciones, sin bases de datos en la nube y sin scraping de fuentes privadas.
+
+---
+
+## Arquitectura
+
+| Servicio | Stack | Función |
+| --- | --- | --- |
+| `pipeline` | Python 3.12 + SQLite WAL | ETL modular (`BaseConnector`), caché local, guarda de umbral mínimo (`ETL_MIN_RATIO`), deduplicación, reaplicación de `overrides`, generación de bundles `.json.gz` + `manifest.json` con SHA-256 y planificador diario (`ETL_CRON`). |
+| `api` | FastAPI + Python 3.12 + SQLite WAL | API REST con `ETag`/`304`, `gzip`, búsqueda FTS5, consultas de proximidad (Haversine + acimut), exportación **CHIRP CSV** (17 columnas exactas), cola de reportes comunitarios y endpoints admin protegidos por Bearer token (*fail-closed*). |
+| `web` | Astro + Tailwind + `vite-plugin-pwa` (Workbox) + Nginx | Frontend móvil de alto contraste (claro/oscuro), GPS "Cerca de mí", brújula de rumbo, gestor de paquetes offline en **IndexedDB** (`ES`, `PT`, `FR`, `EU`), cola de reportes offline, páginas `/es/`, `/pt/`, `/fr/`, `/sources/` y proxy inverso hacia `/api/`. |
+| `backup` | Perfil Docker + `sqlite3 .backup` | Snapshot consistente en caliente de SQLite (seguro en modo WAL), verificación `PRAGMA integrity_check`, compresión gzip y rotación automática. |
+
+---
+
+## Fuentes de datos verificadas (Fase 0 — 2026-12-24)
+
+| Conector | URL | Estado | Notas |
+| --- | --- | --- | --- |
+| **HearHam** | `https://hearham.com/api/repeaters/v1` | Activo | HTTP 200 sin auth, JSON (~10.3 MB, ~24.962 registros globales). Frecuencias en Hz; modos normalizados. |
+| **BrandMeister** | `https://api.brandmeister.network/v2/device` | Activo | HTTP 200 sin auth, JSON (~9.9 MB, ~33.554 dispositivos DMR). ES (`214`): ~1.456, PT (`268`): ~342, FR (`208`): ~536. |
+| **EchoLink KMZ** | `https://www.echolink.org/node_location.kmz` | Activo | HTTP 200 sin auth, KMZ/KML (~101 KB). Filtrado estricto a nodos RF `-R` y `-L`. |
+| **ANFR Open Data (FR)** | `https://data.anfr.fr/` | Deshabilitado (stub) | La API clásica Explore v2.1 devolvió HTTP 404 en la inspección. |
+| **ÖVSV (AT)** | `https://repeater.oevsv.at/en/list` | Deshabilitado (stub) | SPA Angular sin API REST/CSV pública documentada. |
+
+> **Propiedad intelectual:** Prohibido hacer scraping o ingestar RepeaterBook, EA3RCQ, URE, REP o listados privados sin permiso escrito. Las correcciones comunitarias viven en la tabla `overrides` (licencia `CC-BY-4.0`) y **nunca** son sobrescritas por el ETL.
+
+---
+
+## Puesta en marcha rápida
+
+```bash
+cp .env.example .env
+# Opcional: genera un token admin >= 32 caracteres para aprobar reportes
+# openssl rand -hex 32
+nano .env
+
+docker compose up -d --build
+```
+
+Comprueba el estado:
+
+```bash
+curl -s http://127.0.0.1:8080/health | jq
+curl -s http://127.0.0.1:8080/api/v1/status | jq
+```
+
+Abre en el navegador:
+- App GPS / PWA: `http://localhost:8080/`
+- Gestor offline (`ES`, `PT`, `FR`, `EU`): `http://localhost:8080/offline/`
+- Fuentes y atribución legal: `http://localhost:8080/sources/`
+
+---
+
+## Ejecutar manualmente un conector ETL
+
+```bash
+# Todos los conectores
+docker compose exec pipeline python -m pipeline.run_etl
+
+# Solo un conector concreto
+docker compose exec pipeline python -m pipeline.run_etl --source hearham
+docker compose exec pipeline python -m pipeline.run_etl --source brandmeister
+docker compose exec pipeline python -m pipeline.run_etl --source echolink
+```
+
+---
+
+## Servir públicamente con HTTPS (iOS Safari / PWA)
+
+En **iOS Safari**, tanto la **API de Geolocalización (`navigator.geolocation`)** como el **Service Worker** requieren un contexto seguro (**HTTPS** o `localhost`).
+
+Usa el archivo [`Caddyfile.example`](./Caddyfile.example) (o Nginx / Cloudflare Tunnel) apuntando a `127.0.0.1:8080`. Solo el puerto `${HTTP_PORT:-8080}` del servicio `web` se expone en el host (por defecto ligado a `127.0.0.1`).
+
+---
+
+## Backups rotativos de SQLite (modo WAL)
+
+Nunca copies `repeaters.db` en crudo mientras está en modo WAL. Usa el perfil `backup` incluido o el script [`scripts/backup_db.sh`](./scripts/backup_db.sh):
+
+```bash
+docker compose --profile backup run --rm backup
+```
+
+Para programarlo a diario vía cron del host (05:15 UTC):
+
+```cron
+15 5 * * * cd /ruta/a/open-repeaters-eu && docker compose --profile backup run --rm backup >> /var/log/open-repeaters-backup.log 2>&1
+```
+
+---
+
+## Tests
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e "./pipeline[dev]" -e "./api[dev]"
+pytest -v
+```

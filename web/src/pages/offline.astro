@@ -1,0 +1,120 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Paquetes Offline — Repetidores Europa">
+  <section class="space-y-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+      <h1 class="text-xl font-bold">Paquetes offline por país</h1>
+      <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+        Descarga los repetidores en <strong>IndexedDB</strong> para usar la app sin cobertura (montaña, emergencias, móvil en modo avión).
+        En iOS Safari, usa <em>Compartir → Añadir a pantalla de inicio</em> para instalar la PWA.
+      </p>
+    </div>
+
+    <div id="bundles-list" class="grid gap-3">
+      <div class="text-sm text-slate-500">Cargando catálogo de paquetes...</div>
+    </div>
+  </section>
+
+  <script>
+    import { deleteBundle, getAllMeta, saveBundle } from '../lib/offlineDb';
+
+    const LABELS: Record<string, string> = {
+      es: 'España (ES)',
+      pt: 'Portugal (PT)',
+      fr: 'Francia (FR)',
+      eu: 'Europa completa (EU)',
+    };
+
+    const listEl = document.getElementById('bundles-list')!;
+
+    function formatKB(bytes: number): string {
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    async function render() {
+      const saved = await getAllMeta();
+      const savedMap = new Map(saved.map((m) => [m.scope, m]));
+      let manifest: Record<string, any> = {};
+
+      if (navigator.onLine) {
+        try {
+          const resp = await fetch('/api/v1/manifest');
+          if (resp.ok) {
+            const data = await resp.json();
+            manifest = data.bundles || {};
+          }
+        } catch {}
+      }
+
+      const scopes = ['es', 'pt', 'fr', 'eu'];
+      listEl.innerHTML = scopes
+        .map((scope) => {
+          const remote = manifest[scope];
+          const local = savedMap.get(scope);
+          const upToDate = remote && local && remote.sha256 === local.sha256;
+          return `
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="font-bold text-base">${LABELS[scope] || scope.toUpperCase()}</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                  ${remote ? `Remoto: <strong>${remote.count}</strong> repetidores · ${formatKB(remote.gzip_bytes)} gzip · ${remote.generated_at.slice(0, 10)}` : 'Manifiesto remoto no disponible (offline)'}
+                </p>
+                ${local ? `<p class="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">Instalado: ${local.count} repetidores · v${local.sha256.slice(0, 8)} ${upToDate ? '(al día)' : '(actualización disponible)'}</p>` : `<p class="text-xs text-slate-500 mt-0.5">No descargado en este dispositivo.</p>`}
+              </div>
+              <div class="flex gap-2">
+                <button data-dl="${scope}" class="dl-btn px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
+                  ${local ? (upToDate ? 'Reinstalar' : 'Actualizar') : 'Descargar'}
+                </button>
+                ${local ? `<button data-del="${scope}" class="del-btn px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs">Borrar</button>` : ''}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      listEl.querySelectorAll('.dl-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const scope = (btn as HTMLElement).dataset.dl!;
+          const remote = manifest[scope];
+          btn.textContent = 'Descargando...';
+          try {
+            const resp = await fetch(`/api/v1/bundles/${scope}.json`);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            await saveBundle(
+              scope,
+              {
+                scope,
+                count: data.count || (data.repeaters || []).length,
+                size_bytes: remote?.size_bytes || 0,
+                gzip_bytes: remote?.gzip_bytes || 0,
+                sha256: remote?.sha256 || String(Date.now()),
+                generated_at: data.generated_at || new Date().toISOString(),
+                downloaded_at: new Date().toISOString(),
+              },
+              data.repeaters || []
+            );
+            if (navigator.storage?.persist) {
+              navigator.storage.persist().catch(() => {});
+            }
+            await render();
+          } catch (err) {
+            btn.textContent = 'Error';
+          }
+        });
+      });
+
+      listEl.querySelectorAll('.del-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await deleteBundle((btn as HTMLElement).dataset.del!);
+          await render();
+        });
+      });
+    }
+
+    render();
+  </script>
+</BaseLayout>

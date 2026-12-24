@@ -1,0 +1,53 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Fuentes y Atribución Legal — Repetidores Europa">
+  <section class="space-y-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-2">
+      <h1 class="text-xl font-bold">Fuentes abiertas y atribución legal</h1>
+      <p class="text-sm text-slate-600 dark:text-slate-400">
+        Este proyecto <strong>no realiza scraping</strong> ni ingesta datos de RepeaterBook, EA3RCQ, URE, REP ni listados privados sin autorización.
+        Cada repetidor conserva trazabilidad del campo <code>source</code> y las correcciones comunitarias se almacenan en una tabla separada (<code>overrides</code>) bajo licencia <strong>CC-BY-4.0</strong>.
+      </p>
+    </div>
+
+    <div class="grid gap-3">
+      <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <h2 class="font-bold">HearHam API v1 (Base analógica / multimodo)</h2>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">URL: <code>https://hearham.com/api/repeaters/v1</code> · Uso abierto gratuito online/offline con atribución.</p>
+      </article>
+      <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <h2 class="font-bold">BrandMeister Network API v2 (DMR en vivo)</h2>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">URL: <code>https://api.brandmeister.network/v2/device</code> · API pública de dispositivos DMR activos.</p>
+      </article>
+      <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <h2 class="font-bold">EchoLink Node Location KMZ (RF -R / -L)</h2>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">URL: <code>https://www.echolink.org/node_location.kmz</code> · Solo nodos RF geolocalizados con sufijo <code>-R</code> o <code>-L</code>.</p>
+      </article>
+      <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 opacity-80">
+        <h2 class="font-bold">ANFR Open Data (Francia) &amp; ÖVSV (Austria) — Opcionales / Deshabilitados</h2>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
+          En la verificación de Fase 0 (2026-12-24), la API Explore v2.1 de ANFR devolvió HTTP 404 y ÖVSV no expone API REST/CSV pública documentada.
+          Ambos conectores existen como stubs extensibles (<code>BaseConnector</code>) deshabilitados por defecto.
+        </p>
+      </article>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+      <h2 class="font-bold mb-2">Estado en vivo del ETL</h2>
+      <pre id="etl-status" class="text-xs bg-slate-100 dark:bg-slate-950 p-3 rounded-xl overflow-x-auto">Cargando /api/v1/status...</pre>
+    </div>
+  </section>
+
+  <script>
+    fetch('/api/v1/status')
+      .then((r) => r.json())
+      .then((d) => {
+        document.getElementById('etl-status')!.textContent = JSON.stringify(d, null, 2);
+      })
+      .catch(() => {
+        document.getElementById('etl-status')!.textContent = 'No disponible sin conexión.';
+      });
+  </script>
+</BaseLayout>
