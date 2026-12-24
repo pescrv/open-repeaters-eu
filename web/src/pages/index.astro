@@ -3,125 +3,136 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import 'leaflet/dist/leaflet.css';
 ---
 
-<BaseLayout title="REP EU — Herramienta de Campo">
+<BaseLayout title="REP EU — Repetidores cerca de mí">
   <section class="space-y-3">
-    <!-- Controles principales: gigantes, directos y sin distracciones -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <!-- Aviso offline discreto y claro -->
+    <div id="net-badge" role="status" class="hidden rounded-xl bg-amber-100 text-amber-950 px-4 py-2.5 text-sm font-semibold">
+      Modo sin conexión · Base de datos local activa
+    </div>
+
+    <!-- Fila 1: Acción principal + Selector segmentado Lista/Mapa (cero bordes) -->
+    <div class="flex items-center gap-2.5">
       <button
         id="btn-gps"
         type="button"
-        class="col-span-2 py-4 px-4 rounded-xl bg-black text-white border-4 border-black font-black text-2xl tracking-tight active:scale-[0.99]"
+        class="flex-1 min-h-12 px-4 rounded-xl bg-neutral-950 text-white text-base font-bold flex items-center justify-center gap-2 active:scale-[0.99] transition"
       >
-        📍 GPS
+        <span>📍</span>
+        <span>Cerca de mí</span>
       </button>
-      <button
-        id="view-list-btn"
-        type="button"
-        class="py-4 px-3 rounded-xl bg-black text-white border-4 border-black font-black text-xl"
-      >
-        LISTA
-      </button>
-      <button
-        id="view-map-btn"
-        type="button"
-        class="py-4 px-3 rounded-xl bg-white text-black border-4 border-black font-black text-xl"
-      >
-        MAPA
-      </button>
+
+      <div role="tablist" class="bg-neutral-200/80 p-1 rounded-xl flex items-center shrink-0 min-h-12">
+        <button id="view-list-btn" role="tab" aria-selected="true" type="button" class="h-10 px-3.5 rounded-lg bg-white text-neutral-950 text-sm font-bold shadow-sm">
+          Lista
+        </button>
+        <button id="view-map-btn" role="tab" aria-selected="false" type="button" class="h-10 px-3.5 rounded-lg text-neutral-700 text-sm font-semibold">
+          Mapa
+        </button>
+      </div>
     </div>
 
-    <!-- Estado breve -->
-    <div id="status-line" class="text-lg font-black text-black px-1">
-      Pulsa GPS
+    <!-- Fila 2: Buscador + disparador Filtros (progressive disclosure) -->
+    <div class="space-y-2.5">
+      <div class="flex items-center gap-2">
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Indicativo o ciudad…"
+          class="flex-1 min-h-12 px-4 rounded-xl bg-white border border-neutral-200 text-base text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-950"
+        />
+        <button
+          id="filters-toggle"
+          type="button"
+          aria-expanded="false"
+          class="min-h-12 px-3.5 rounded-xl bg-white border border-neutral-200 text-sm font-bold text-neutral-900 shrink-0 active:bg-neutral-100"
+        >
+          Filtros <span id="filters-summary" class="ml-0.5 text-neutral-500 font-semibold">· 80 km</span>
+        </button>
+      </div>
+
+      <!-- Panel desplegable de filtros secundarios -->
+      <div id="filters-panel" class="hidden bg-white rounded-2xl border border-neutral-200 p-4 space-y-3 shadow-sm">
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="block text-xs font-semibold text-neutral-600">
+            Radio
+            <select id="radius-select" class="mt-1 w-full min-h-11 px-3 rounded-xl bg-neutral-100 text-neutral-950 text-sm font-bold">
+              <option value="25">25 km</option>
+              <option value="50">50 km</option>
+              <option value="80" selected>80 km</option>
+              <option value="150">150 km</option>
+              <option value="300">300 km</option>
+            </select>
+          </label>
+          <label class="block text-xs font-semibold text-neutral-600">
+            Ir a ciudad
+            <select id="city-select" class="mt-1 w-full min-h-11 px-3 rounded-xl bg-neutral-100 text-neutral-950 text-sm font-bold">
+              <option value="">Elegir…</option>
+              <option value="40.4168,-3.7038,Madrid">Madrid</option>
+              <option value="39.4699,-0.3763,Valencia">Valencia</option>
+              <option value="41.3874,2.1686,Barcelona">Barcelona</option>
+              <option value="37.3891,-5.9845,Sevilla">Sevilla</option>
+              <option value="43.2630,-2.9350,Bilbao">Bilbao</option>
+              <option value="38.7223,-9.1393,Lisboa">Lisboa</option>
+              <option value="48.8566,2.3522,París">París</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <label class="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 cursor-pointer select-none">
+            <input id="hide-hotspots" type="checkbox" checked class="w-4 h-4 accent-neutral-950" />
+            Ocultar hotspots 1W
+          </label>
+          <a id="btn-chirp" href="/api/v1/export/chirp.csv?country=ES" class="px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-bold">
+            Exportar CSV CHIRP
+          </a>
+        </div>
+      </div>
+
+      <!-- Strip horizontal de modos sin bordes -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button data-mode="ALL" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-950 text-white text-sm font-bold shrink-0">Todos</button>
+        <button data-mode="FM" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">FM</button>
+        <button data-mode="DMR" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">DMR</button>
+        <button data-mode="D-STAR" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">D-STAR</button>
+        <button data-mode="C4FM" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">C4FM</button>
+        <button data-mode="EchoLink" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">EchoLink</button>
+      </div>
     </div>
 
-    <div id="net-badge" class="hidden text-base font-black px-3 py-2 border-4 border-black bg-amber-300 text-black rounded-xl">
-      SIN INTERNET — DATOS LOCALES
-    </div>
+    <!-- Línea de estado discreta -->
+    <p id="status-line" class="text-sm font-medium text-neutral-600 px-1">
+      Pulsa «Cerca de mí» o abre Filtros para elegir una ciudad.
+    </p>
 
-    <!-- Fila de filtro directo: radio + ciudad + buscar -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      <select
-        id="radius-select"
-        aria-label="Radio km"
-        class="py-3 px-3 rounded-xl text-lg font-black border-2 border-black bg-white text-black"
-      >
-        <option value="25">25 km</option>
-        <option value="50">50 km</option>
-        <option value="80" selected>80 km</option>
-        <option value="150">150 km</option>
-        <option value="300">300 km</option>
-      </select>
-
-      <select
-        id="city-select"
-        aria-label="Ciudad"
-        class="py-3 px-3 rounded-xl text-lg font-black border-2 border-black bg-white text-black"
-      >
-        <option value="">Ciudad...</option>
-        <option value="40.4168,-3.7038,Madrid">Madrid</option>
-        <option value="39.4699,-0.3763,Valencia">Valencia</option>
-        <option value="41.3874,2.1686,Barcelona">Barcelona</option>
-        <option value="37.3891,-5.9845,Sevilla">Sevilla</option>
-        <option value="43.2630,-2.9350,Bilbao">Bilbao</option>
-        <option value="38.7223,-9.1393,Lisboa">Lisboa</option>
-        <option value="48.8566,2.3522,París">París</option>
-      </select>
-
-      <input
-        id="search-input"
-        type="search"
-        placeholder="Indicativo..."
-        class="col-span-2 sm:col-span-1 py-3 px-3 rounded-xl border-2 border-black bg-white text-black font-bold text-lg placeholder:text-neutral-500"
-      />
-    </div>
-
-    <!-- Filtros de modo en una sola barra limpia -->
-    <div class="flex flex-wrap gap-1.5">
-      <button data-mode="ALL" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-black text-white">TODO</button>
-      <button data-mode="FM" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">FM</button>
-      <button data-mode="DMR" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">DMR</button>
-      <button data-mode="D-STAR" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">D-STAR</button>
-      <button data-mode="C4FM" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">C4FM</button>
-      <button data-mode="EchoLink" class="mode-chip px-3.5 py-2.5 rounded-xl text-base font-black border-2 border-black bg-white text-black">ECHO</button>
-      <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-base font-black border-2 border-black bg-white text-black cursor-pointer select-none">
-        <input id="hide-hotspots" type="checkbox" checked class="w-5 h-5 accent-black" />
-        NO 1W
-      </label>
-      <a
-        id="btn-chirp"
-        href="/api/v1/export/chirp.csv?country=ES"
-        class="ml-auto px-3 py-2.5 rounded-xl border-2 border-black bg-white text-black font-black text-base"
-      >
-        CSV
-      </a>
-    </div>
-
-    <!-- Vista Mapa (Leaflet + OpenStreetMap libre, sin claves API) -->
-    <div id="map-panel" class="hidden border-4 border-black rounded-xl overflow-hidden bg-white">
+    <!-- Vista Mapa (Leaflet + OpenStreetMap libre) -->
+    <div id="map-panel" class="hidden bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
       <div id="map" class="w-full h-[65vh] min-h-[380px] z-0"></div>
     </div>
 
-    <!-- Vista Lista: directa, tipografía gigante, 0 párrafos -->
+    <!-- Vista Lista (cero cajas internas) -->
     <div id="results" class="space-y-3"></div>
   </section>
 
-  <!-- Modal mínimo de reporte -->
-  <dialog id="report-dialog" class="rounded-xl p-0 w-[94vw] max-w-sm bg-white text-black border-4 border-black backdrop:bg-black/70">
-    <form id="report-form" class="p-4 space-y-3">
-      <div id="report-target" class="text-xl font-black"></div>
+  <!-- Modal discreto de reporte -->
+  <dialog id="report-dialog" class="rounded-2xl p-0 w-[94vw] max-w-sm bg-white text-neutral-950 shadow-xl backdrop:bg-black/50">
+    <form id="report-form" class="p-5 space-y-3">
+      <div>
+        <div class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Reportar estado</div>
+        <div id="report-target" class="text-xl font-black"></div>
+      </div>
       <input type="hidden" id="report-repeater-id" />
-      <select id="report-type" class="w-full rounded-lg border-2 border-black bg-white px-3 py-3 text-lg font-black">
-        <option value="offline">NO FUNCIONA</option>
-        <option value="online">FUNCIONA OK</option>
-        <option value="correction">DATO MAL</option>
+      <select id="report-type" class="w-full min-h-11 rounded-xl bg-neutral-100 px-3 text-sm font-bold">
+        <option value="offline">Inactivo / no responde</option>
+        <option value="online">Funciona correctamente</option>
+        <option value="correction">Corregir frecuencia o tono</option>
       </select>
-      <input id="report-callsign" type="text" maxlength="20" placeholder="Tu indicativo" class="w-full rounded-lg border-2 border-black bg-white px-3 py-3 text-lg font-bold uppercase" />
-      <textarea id="report-comment" rows="2" maxlength="400" placeholder="Nota breve" class="w-full rounded-lg border-2 border-black bg-white px-3 py-2 text-base font-bold"></textarea>
+      <input id="report-callsign" type="text" maxlength="20" placeholder="Tu indicativo (opcional)" class="w-full min-h-11 rounded-xl bg-neutral-100 px-3 text-sm font-medium uppercase placeholder:normal-case" />
+      <textarea id="report-comment" rows="2" maxlength="400" placeholder="Nota breve…" class="w-full rounded-xl bg-neutral-100 px-3 py-2.5 text-sm font-medium"></textarea>
       <div class="hidden" aria-hidden="true"><input id="report-website" type="text" tabindex="-1" /></div>
-      <div class="grid grid-cols-2 gap-2">
-        <button type="button" id="report-cancel" class="py-3 rounded-lg text-lg font-black border-2 border-black bg-white">CERRAR</button>
-        <button type="submit" class="py-3 rounded-lg text-lg font-black border-2 border-black bg-black text-white">ENVIAR</button>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="report-cancel" class="min-h-11 px-4 rounded-xl bg-neutral-100 text-neutral-900 text-sm font-bold">Cancelar</button>
+        <button type="submit" class="min-h-11 px-4 rounded-xl bg-neutral-950 text-white text-sm font-bold">Enviar</button>
       </div>
     </form>
   </dialog>
@@ -147,6 +158,9 @@ import 'leaflet/dist/leaflet.css';
     const resultsEl = document.getElementById('results')!;
     const mapPanel = document.getElementById('map-panel')!;
     const netBadge = document.getElementById('net-badge')!;
+    const filtersToggle = document.getElementById('filters-toggle')!;
+    const filtersPanel = document.getElementById('filters-panel')!;
+    const filtersSummary = document.getElementById('filters-summary')!;
     const radiusSel = document.getElementById('radius-select') as HTMLSelectElement;
     const citySel = document.getElementById('city-select') as HTMLSelectElement;
     const searchInput = document.getElementById('search-input') as HTMLInputElement;
@@ -168,39 +182,47 @@ import 'leaflet/dist/leaflet.css';
       return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
     }
 
-    function toneText(r: NearbyItem): string {
+    function modeBadgeClass(m: string): string {
+      if (m === 'FM') return 'bg-neutral-900 text-white';
+      if (m === 'DMR') return 'bg-emerald-100 text-emerald-950';
+      if (m === 'D-STAR') return 'bg-violet-100 text-violet-950';
+      if (m === 'C4FM') return 'bg-amber-100 text-amber-950';
+      return 'bg-sky-100 text-sky-950';
+    }
+
+    function toneText(r: NearbyItem): string | null {
       const dcs = dcsOf(r);
-      if (dcs) return `D${dcs}`;
-      if (r.ctcss_tx && r.ctcss_rx) return `${r.ctcss_tx.toFixed(1)}`;
-      if (r.ctcss_tx) return `${r.ctcss_tx.toFixed(1)}`;
-      return '—';
+      if (dcs) return `DCS ${dcs}`;
+      if (r.ctcss_tx) return r.ctcss_tx.toFixed(1);
+      return null;
     }
 
     function shiftText(r: NearbyItem): string {
       const off = offOf(r);
       const dup = r.duplex || '';
-      if (!dup || Math.abs(off) < 0.0005) return 'SIMPLEX';
+      if (!dup || Math.abs(off) < 0.0005) return 'Simplex';
       return `${dup}${Math.abs(off).toFixed(3)}`;
     }
 
     function copyString(r: NearbyItem): string {
       const rx = rxOf(r);
       const tx = txOf(r);
+      const tone = toneText(r);
       const extra = [
         r.dmr_id ? `DMR:${r.dmr_id}` : '',
         r.dmr_cc != null ? `CC${r.dmr_cc}` : '',
         r.echolink_node ? `EL#${r.echolink_node}` : '',
       ].filter(Boolean).join(' ');
-      return `${r.callsign} RX:${rx > 0 ? rx.toFixed(4) : '-'} TX:${tx ? tx.toFixed(4) : shiftText(r)} T:${toneText(r)} ${(r.modes || ['FM']).join('/')} ${extra}`.trim();
+      return `${r.callsign} RX:${rx > 0 ? rx.toFixed(4) : '-'} TX:${tx ? tx.toFixed(4) : shiftText(r)}${tone ? ' T:' + tone : ''} ${(r.modes || ['FM']).join('/')} ${extra}`.trim();
     }
 
     function modeColor(r: NearbyItem): string {
       const m = r.modes || [];
-      if (m.includes('FM')) return '#000000';
-      if (m.includes('DMR')) return '#047857';
-      if (m.includes('D-STAR')) return '#5b21b6';
-      if (m.includes('C4FM')) return '#b45309';
-      return '#0369a1';
+      if (m.includes('FM')) return '#09090b';
+      if (m.includes('DMR')) return '#059669';
+      if (m.includes('D-STAR')) return '#6d28d9';
+      if (m.includes('C4FM')) return '#d97706';
+      return '#0284c7';
     }
 
     function filteredItems(): NearbyItem[] {
@@ -235,21 +257,22 @@ import 'leaflet/dist/leaflet.css';
       if (currentCoords) {
         if (userMarker) userMarker.remove();
         userMarker = L.circleMarker([currentCoords.lat, currentCoords.lon], {
-          radius: 10, color: '#000', weight: 3, fillColor: '#2563eb', fillOpacity: 1,
-        }).bindPopup('<strong>TÚ</strong>').addTo(map);
+          radius: 9, color: '#ffffff', weight: 3, fillColor: '#2563eb', fillOpacity: 1,
+        }).bindPopup('<strong>Tu ubicación</strong>').addTo(map);
       }
       for (const r of items) {
         const rx = rxOf(r);
         const tx = txOf(r);
+        const tone = toneText(r);
         const marker = L.circleMarker([r.lat, r.lon], {
-          radius: 9, color: '#000', weight: 2, fillColor: modeColor(r), fillOpacity: 1,
+          radius: 8, color: '#ffffff', weight: 2, fillColor: modeColor(r), fillOpacity: 0.95,
         });
         marker.bindPopup(`
-          <div style="font-family:system-ui,sans-serif;color:#000;min-width:170px">
-            <div style="font-size:20px;font-weight:900">${esc(r.callsign)}</div>
-            <div style="font-size:17px;font-weight:900">RX ${rx > 0 ? rx.toFixed(4) : '—'}</div>
-            <div style="font-size:16px;font-weight:900">TX ${tx ? tx.toFixed(4) : shiftText(r)}</div>
-            <div style="font-size:15px;font-weight:800">Tono ${esc(toneText(r))} · ${esc((r.modes || []).join('/'))}</div>
+          <div style="font-family:system-ui,sans-serif;color:#09090b;min-width:175px">
+            <div style="font-size:17px;font-weight:900">${esc(r.callsign)}</div>
+            <div style="font-size:20px;font-weight:900;font-family:monospace">${rx > 0 ? rx.toFixed(4) : '—'} MHz</div>
+            <div style="font-size:13px;color:#404040;margin-top:2px">TX ${tx ? tx.toFixed(4) : shiftText(r)}${tone ? ' · Tono ' + esc(tone) : ''}</div>
+            <div style="font-size:12px;color:#525252;margin-top:2px">${esc((r.modes || []).join(' / '))}</div>
           </div>
         `);
         markersLayer.addLayer(marker);
@@ -260,7 +283,7 @@ import 'leaflet/dist/leaflet.css';
 
     function renderList(items: NearbyItem[]) {
       if (!items.length) {
-        resultsEl.innerHTML = `<div class="border-4 border-black rounded-xl p-5 text-xl font-black text-black">0 resultados</div>`;
+        resultsEl.innerHTML = `<div class="bg-white rounded-2xl border border-neutral-200 p-6 text-center text-base font-semibold text-neutral-700">No se encontraron repetidores.</div>`;
         return;
       }
 
@@ -269,57 +292,52 @@ import 'leaflet/dist/leaflet.css';
         const tx = txOf(r);
         const sh = shiftText(r);
         const tone = toneText(r);
-        const modes = (r.modes || ['FM']).join(' / ');
+        const modes = (r.modes || ['FM']).slice(0, 2);
+        const modeBadges = modes.map((m) => `<span class="rounded-md px-2 py-0.5 text-xs font-bold tracking-wide ${modeBadgeClass(m)}">${esc(m)}</span>`).join('');
         const dist = r.distance_km != null ? `${r.distance_km.toFixed(0)} km` : '';
-        const brg = r.bearing_deg ?? 0;
-        const card = r.bearing_deg != null ? cardinalLabel(brg) : '';
-        const extraLine = [
-          r.dmr_id ? `ID ${r.dmr_id}` : '',
-          r.dmr_cc != null ? `CC${r.dmr_cc}` : '',
+        const card = r.bearing_deg != null ? cardinalLabel(r.bearing_deg) : '';
+        const qth = [
+          r.city || r.locator,
+          r.dmr_id ? `DMR ${r.dmr_id}${r.dmr_cc != null ? ' CC' + r.dmr_cc : ''}` : '',
           r.echolink_node ? `EL #${r.echolink_node}` : '',
-          (r.sources || []).length >= 2 ? `✓${r.sources.length}F` : '',
+          (r.sources || []).length >= 2 ? `✓ Verificado` : '',
         ].filter(Boolean).join(' · ');
 
         return `
-          <article class="border-4 border-black rounded-xl bg-white p-3 space-y-2">
-            <!-- Cabecera: INDICATIVO gigante + distancia y flecha -->
-            <div class="flex items-baseline justify-between gap-2 border-b-2 border-black pb-1.5">
-              <div class="min-w-0">
-                <div class="text-3xl font-black leading-none tracking-tight text-black">${esc(r.callsign)}</div>
-                <div class="text-base font-bold text-black truncate mt-0.5">${esc(r.city || r.locator)}</div>
+          <article class="bg-white rounded-2xl border border-neutral-200/90 shadow-sm p-4 space-y-2.5">
+            <!-- 1. Identidad + Proximidad -->
+            <div class="flex items-baseline justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                <h2 class="text-xl font-black tracking-tight text-neutral-950">${esc(r.callsign)}</h2>
+                ${modeBadges}
               </div>
-              <div class="text-right shrink-0 tabular-nums">
-                <div class="text-2xl font-black leading-none">${dist}</div>
-                ${card ? `<div class="text-lg font-black"><span style="display:inline-block;transform:rotate(${brg}deg)">↑</span> ${card}</div>` : ''}
-              </div>
+              ${dist ? `<span class="text-base font-bold tabular-nums text-neutral-700 shrink-0">${dist}${card ? ' · ' + card : ''}</span>` : ''}
             </div>
 
-            <!-- 4 PARÁMETROS DE RADIO EN GRANDE (directo al grano, sin texto de relleno) -->
-            <div class="grid grid-cols-2 gap-2 tabular-nums">
-              <div class="border-2 border-black rounded-lg p-2 bg-neutral-100">
-                <div class="text-xs font-black">RX</div>
-                <div class="text-2xl sm:text-3xl font-black leading-tight">${rx > 0 ? rx.toFixed(4) : '—'}</div>
+            <!-- 2. Frecuencia RX protagonista + Copiar -->
+            <div class="flex items-center justify-between gap-3 pt-0.5">
+              <div class="flex items-baseline gap-1.5 min-w-0">
+                <span class="text-4xl font-black font-mono tabular-nums tracking-tight text-neutral-950 leading-none">${rx > 0 ? rx.toFixed(4) : '—'}</span>
+                <span class="text-sm font-semibold text-neutral-500">MHz</span>
               </div>
-              <div class="border-2 border-black rounded-lg p-2 bg-neutral-100">
-                <div class="text-xs font-black">TX (${esc(sh)})</div>
-                <div class="text-2xl sm:text-3xl font-black leading-tight">${tx ? tx.toFixed(4) : 'SIMPLEX'}</div>
-              </div>
-              <div class="border-2 border-black rounded-lg p-2 bg-neutral-100">
-                <div class="text-xs font-black">TONO</div>
-                <div class="text-2xl font-black leading-tight">${esc(tone)}</div>
-              </div>
-              <div class="border-2 border-black rounded-lg p-2 bg-neutral-100">
-                <div class="text-xs font-black">MODO</div>
-                <div class="text-xl font-black leading-tight">${esc(modes)}</div>
-              </div>
+              <button type="button" data-copy-id="${r.id}" class="copy-btn min-h-11 px-3.5 rounded-xl bg-neutral-100 text-neutral-900 text-sm font-bold shrink-0 active:bg-neutral-200 transition">
+                Copiar
+              </button>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-0.5">
-              <div class="text-sm font-black tabular-nums truncate">${esc(extraLine || r.locator)}</div>
-              <div class="flex gap-2 shrink-0">
-                <button type="button" data-copy-id="${r.id}" class="copy-btn px-4 py-2 rounded-lg border-2 border-black bg-black text-white font-black text-base">COPIAR</button>
-                <button type="button" data-rep-id="${r.id}" data-rep-cs="${esc(r.callsign)}" class="report-btn px-3 py-2 rounded-lg border-2 border-black bg-white text-black font-black text-base">!</button>
-              </div>
+            <!-- 3. Fila única de parámetros (cero cajas internas) -->
+            <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-base font-mono tabular-nums text-neutral-700">
+              ${tx ? `<span><span class="font-sans text-sm text-neutral-500 mr-1">TX</span>${tx.toFixed(4)}</span><span class="text-neutral-300" aria-hidden="true">·</span>` : ''}
+              <span class="font-bold text-neutral-950">${esc(sh)}</span>
+              ${tone ? `<span class="text-neutral-300" aria-hidden="true">·</span><span><span class="font-sans text-sm text-neutral-500 mr-1">Tono</span><strong class="font-bold text-neutral-950">${esc(tone)}</strong></span>` : ''}
+            </div>
+
+            <!-- 4. Pie discreto -->
+            <div class="flex items-center justify-between gap-2 pt-0.5 text-sm">
+              <span class="text-neutral-600 truncate">${esc(qth)}</span>
+              <button type="button" data-rep-id="${r.id}" data-rep-cs="${esc(r.callsign)}" class="report-btn min-h-9 px-2 -mr-2 rounded-lg text-neutral-500 font-medium hover:text-neutral-900 shrink-0">
+                Reportar
+              </button>
             </div>
           </article>
         `;
@@ -331,8 +349,14 @@ import 'leaflet/dist/leaflet.css';
           if (!item) return;
           try {
             await navigator.clipboard.writeText(copyString(item));
-            b.textContent = 'OK';
-            setTimeout(() => (b.textContent = 'COPIAR'), 1200);
+            b.textContent = '✓ Copiado';
+            b.classList.remove('bg-neutral-100', 'text-neutral-900');
+            b.classList.add('bg-emerald-100', 'text-emerald-900');
+            setTimeout(() => {
+              b.textContent = 'Copiar';
+              b.classList.add('bg-neutral-100', 'text-neutral-900');
+              b.classList.remove('bg-emerald-100', 'text-emerald-900');
+            }, 1300);
           } catch {}
         });
       });
@@ -355,21 +379,22 @@ import 'leaflet/dist/leaflet.css';
 
     function setView(view: 'list' | 'map') {
       currentView = view;
-      if (view === 'map') {
-        mapPanel.classList.remove('hidden');
-        resultsEl.classList.add('hidden');
-        viewMapBtn.classList.replace('bg-white', 'bg-black');
-        viewMapBtn.classList.replace('text-black', 'text-white');
-        viewListBtn.classList.replace('bg-black', 'bg-white');
-        viewListBtn.classList.replace('text-white', 'text-black');
+      const isMap = view === 'map';
+      mapPanel.classList.toggle('hidden', !isMap);
+      resultsEl.classList.toggle('hidden', isMap);
+      viewMapBtn.setAttribute('aria-selected', String(isMap));
+      viewListBtn.setAttribute('aria-selected', String(!isMap));
+      if (isMap) {
+        viewMapBtn.classList.add('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
+        viewMapBtn.classList.remove('text-neutral-700', 'font-semibold');
+        viewListBtn.classList.remove('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
+        viewListBtn.classList.add('text-neutral-700', 'font-semibold');
         renderMap(filteredItems());
       } else {
-        mapPanel.classList.add('hidden');
-        resultsEl.classList.remove('hidden');
-        viewListBtn.classList.replace('bg-white', 'bg-black');
-        viewListBtn.classList.replace('text-black', 'text-white');
-        viewMapBtn.classList.replace('bg-black', 'bg-white');
-        viewMapBtn.classList.replace('text-white', 'text-black');
+        viewListBtn.classList.add('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
+        viewListBtn.classList.remove('text-neutral-700', 'font-semibold');
+        viewMapBtn.classList.remove('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
+        viewMapBtn.classList.add('text-neutral-700', 'font-semibold');
       }
     }
 
@@ -385,12 +410,18 @@ import 'leaflet/dist/leaflet.css';
     window.addEventListener('offline', updateNetBadge);
     updateNetBadge();
 
+    filtersToggle.addEventListener('click', () => {
+      const open = filtersPanel.classList.toggle('hidden') === false;
+      filtersToggle.setAttribute('aria-expanded', String(open));
+    });
+
     async function loadNearby(lat: number, lon: number, label?: string) {
       currentCoords = { lat, lon };
       const radius = Number(radiusSel.value || '80');
+      filtersSummary.textContent = `· ${radius} km`;
       chirpBtn.href = `/api/v1/export/chirp.csv?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&radius_km=${radius}`;
       const where = label || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
-      statusLine.textContent = `BUSCANDO ${where}...`;
+      statusLine.textContent = `Buscando cerca de ${where}…`;
 
       if (navigator.onLine) {
         try {
@@ -399,7 +430,7 @@ import 'leaflet/dist/leaflet.css';
           if (resp.ok) {
             const data = await resp.json();
             lastItems = data.repeaters || [];
-            statusLine.textContent = `${data.count} EN ${radius} KM (${where})`;
+            statusLine.textContent = `${data.count} repetidores en ${radius} km · ${where}`;
             renderAll();
             return;
           }
@@ -408,7 +439,7 @@ import 'leaflet/dist/leaflet.css';
 
       const local = await getLocalRepeaters();
       if (!local.length) {
-        statusLine.textContent = 'DESCARGA OFFLINE PRIMERO';
+        statusLine.textContent = 'Sin datos locales. Descarga tu país en Offline.';
         lastItems = [];
         renderAll();
         return;
@@ -420,16 +451,19 @@ import 'leaflet/dist/leaflet.css';
       }
       computed.sort((a, b) => (a.distance_km || 0) - (b.distance_km || 0));
       lastItems = computed.slice(0, 200);
-      statusLine.textContent = `${lastItems.length} OFFLINE EN ${radius} KM`;
+      statusLine.textContent = `${lastItems.length} repetidores offline en ${radius} km · ${where}`;
       renderAll();
     }
 
     document.getElementById('btn-gps')!.addEventListener('click', () => {
-      if (!navigator.geolocation) { statusLine.textContent = 'SIN GPS'; return; }
-      statusLine.textContent = 'GPS...';
+      if (!navigator.geolocation) {
+        statusLine.textContent = 'GPS no disponible. Elige una ciudad en Filtros.';
+        return;
+      }
+      statusLine.textContent = 'Obteniendo GPS…';
       navigator.geolocation.getCurrentPosition(
-        (pos) => loadNearby(pos.coords.latitude, pos.coords.longitude, 'GPS'),
-        () => { statusLine.textContent = 'GPS DENEGADO — ELIGE CIUDAD'; },
+        (pos) => loadNearby(pos.coords.latitude, pos.coords.longitude, 'tu ubicación'),
+        () => { statusLine.textContent = 'No se pudo obtener GPS. Elige una ciudad en Filtros.'; },
         { enableHighAccuracy: true, timeout: 10000 }
       );
     });
@@ -437,10 +471,15 @@ import 'leaflet/dist/leaflet.css';
     citySel.addEventListener('change', () => {
       if (!citySel.value) return;
       const [lat, lon, label] = citySel.value.split(',');
+      filtersPanel.classList.add('hidden');
+      filtersToggle.setAttribute('aria-expanded', 'false');
       loadNearby(Number(lat), Number(lon), label);
     });
 
-    radiusSel.addEventListener('change', () => { if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon); });
+    radiusSel.addEventListener('change', () => {
+      filtersSummary.textContent = `· ${radiusSel.value} km`;
+      if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon);
+    });
     hideHotspotsEl.addEventListener('change', () => { if (currentCoords) loadNearby(currentCoords.lat, currentCoords.lon); });
     searchInput.addEventListener('input', () => { searchQuery = searchInput.value; renderAll(); });
     viewListBtn.addEventListener('click', () => setView('list'));
@@ -450,11 +489,11 @@ import 'leaflet/dist/leaflet.css';
       chip.addEventListener('click', () => {
         activeMode = (chip as HTMLElement).dataset.mode || 'ALL';
         document.querySelectorAll('.mode-chip').forEach((c) => {
-          c.classList.remove('bg-black', 'text-white');
-          c.classList.add('bg-white', 'text-black');
+          c.classList.remove('bg-neutral-950', 'text-white', 'font-bold');
+          c.classList.add('bg-neutral-200/80', 'text-neutral-800', 'font-semibold');
         });
-        chip.classList.add('bg-black', 'text-white');
-        chip.classList.remove('bg-white', 'text-black');
+        chip.classList.add('bg-neutral-950', 'text-white', 'font-bold');
+        chip.classList.remove('bg-neutral-200/80', 'text-neutral-800', 'font-semibold');
         renderAll();
       });
     });
@@ -472,11 +511,11 @@ import 'leaflet/dist/leaflet.css';
       if (navigator.onLine) {
         try {
           const resp = await fetch('/api/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-          if (resp.ok) { statusLine.textContent = 'REPORTE ENVIADO'; reportDialog.close(); return; }
+          if (resp.ok) { statusLine.textContent = 'Reporte enviado. ¡Gracias!'; reportDialog.close(); return; }
         } catch {}
       }
       await enqueueReport(payload);
-      statusLine.textContent = 'REPORTE EN COLA OFFLINE';
+      statusLine.textContent = 'Sin conexión: reporte guardado para enviarse luego.';
       reportDialog.close();
     });
   </script>

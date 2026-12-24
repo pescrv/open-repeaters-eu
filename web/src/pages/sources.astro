@@ -2,52 +2,38 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout title="Fuentes y Atribución Legal — Repetidores Europa">
-  <section class="space-y-4">
-    <div class="bg-white border-2 border-black rounded-2xl p-5 space-y-2">
-      <h1 class="text-2xl font-black">Fuentes abiertas y atribución legal</h1>
-      <p class="text-sm font-medium text-neutral-800">
-        Este proyecto <strong>no realiza scraping</strong> ni ingesta datos de RepeaterBook, EA3RCQ, URE, REP ni listados privados sin autorización.
-        Cada repetidor conserva el campo <code>source</code> y las correcciones comunitarias viven en <code>overrides</code> bajo licencia <strong>CC-BY-4.0</strong>.
-      </p>
+<BaseLayout title="Info y Fuentes — REP EU">
+  <section class="space-y-3">
+    <div class="px-1">
+      <h1 class="text-2xl font-black tracking-tight text-neutral-950">Fuentes abiertas</h1>
+      <p class="text-sm text-neutral-600 mt-0.5">Sin scraping privado. Correcciones bajo CC-BY-4.0.</p>
     </div>
 
-    <div class="grid gap-3">
-      <article class="bg-white border-2 border-black rounded-2xl p-4">
-        <h2 class="font-black">HearHam API v1 (Base analógica / multimodo)</h2>
-        <p class="text-xs font-medium mt-1">URL: <code>https://hearham.com/api/repeaters/v1</code></p>
-      </article>
-      <article class="bg-white border-2 border-black rounded-2xl p-4">
-        <h2 class="font-black">BrandMeister Network API v2 (DMR en vivo)</h2>
-        <p class="text-xs font-medium mt-1">URL: <code>https://api.brandmeister.network/v2/device</code></p>
-      </article>
-      <article class="bg-white border-2 border-black rounded-2xl p-4">
-        <h2 class="font-black">EchoLink Node Location KMZ (RF -R / -L)</h2>
-        <p class="text-xs font-medium mt-1">URL: <code>https://www.echolink.org/node_location.kmz</code></p>
-      </article>
-      <article class="bg-white border-2 border-black rounded-2xl p-4">
-        <h2 class="font-black">ANFR Open Data (FR) &amp; ÖVSV (AT) — Deshabilitados</h2>
-        <p class="text-xs font-medium mt-1">
-          En la verificación de Fase 0, la API Explore v2.1 de ANFR devolvió HTTP 404 y ÖVSV no expone API REST/CSV pública documentada.
-          Ambos conectores existen como stubs extensibles (<code>BaseConnector</code>).
-        </p>
-      </article>
+    <div class="bg-white rounded-2xl border border-neutral-200 divide-y divide-neutral-200">
+      <div class="p-4">
+        <h2 class="font-bold text-neutral-950">HearHam API v1</h2>
+        <p class="text-sm text-neutral-600">hearham.com/api/repeaters/v1</p>
+      </div>
+      <div class="p-4">
+        <h2 class="font-bold text-neutral-950">BrandMeister API v2</h2>
+        <p class="text-sm text-neutral-600">api.brandmeister.network/v2/device (filtrado estricto de hotspots placeholder)</p>
+      </div>
+      <div class="p-4">
+        <h2 class="font-bold text-neutral-950">EchoLink KMZ</h2>
+        <p class="text-sm text-neutral-600">echolink.org/node_location.kmz (nodos RF -R y -L)</p>
+      </div>
     </div>
 
-    <div class="bg-white border-2 border-black rounded-2xl p-5">
-      <h2 class="font-black mb-2">Estado en vivo del ETL</h2>
-      <pre id="etl-status" class="text-xs bg-neutral-100 border border-black p-3 rounded-xl overflow-x-auto">Cargando /api/v1/status...</pre>
+    <div class="bg-white rounded-2xl border border-neutral-200 p-4">
+      <h2 class="font-bold text-sm text-neutral-950 mb-2">Estado del servidor</h2>
+      <pre id="etl-status" class="text-xs text-neutral-700 bg-neutral-100 rounded-xl p-3 overflow-x-auto">Cargando…</pre>
     </div>
   </section>
 
   <script>
     fetch('/api/v1/status')
       .then((r) => r.json())
-      .then((d) => {
-        document.getElementById('etl-status')!.textContent = JSON.stringify(d, null, 2);
-      })
-      .catch(() => {
-        document.getElementById('etl-status')!.textContent = 'No disponible sin conexión.';
-      });
+      .then((d) => { document.getElementById('etl-status')!.textContent = JSON.stringify(d, null, 2); })
+      .catch(() => { document.getElementById('etl-status')!.textContent = 'Sin conexión.'; });
   </script>
 </BaseLayout>

@@ -2,18 +2,15 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout title="Paquetes Offline — Repetidores Europa">
-  <section class="space-y-4">
-    <div class="bg-white border-2 border-black rounded-2xl p-5">
-      <h1 class="text-2xl font-black">Paquetes offline por país</h1>
-      <p class="text-sm font-medium text-neutral-800 mt-1">
-        Descarga los repetidores en <strong>IndexedDB</strong> para consultar todo sin cobertura (montaña, emergencias, modo avión).
-        En iOS Safari: <em>Compartir → Añadir a pantalla de inicio</em>.
-      </p>
+<BaseLayout title="Offline — REP EU">
+  <section class="space-y-3">
+    <div class="px-1">
+      <h1 class="text-2xl font-black tracking-tight text-neutral-950">Paquetes offline</h1>
+      <p class="text-sm text-neutral-600 mt-0.5">Descarga tu país para usar la app sin cobertura.</p>
     </div>
 
-    <div id="bundles-list" class="grid gap-3">
-      <div class="text-sm font-bold">Cargando catálogo de paquetes...</div>
+    <div id="bundles-list" class="space-y-2.5">
+      <p class="text-sm text-neutral-600 px-1">Cargando paquetes…</p>
     </div>
   </section>
 
@@ -21,82 +18,67 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     import { deleteBundle, getAllMeta, saveBundle } from '../lib/offlineDb';
 
     const LABELS: Record<string, string> = {
-      es: 'España (ES)',
-      pt: 'Portugal (PT)',
-      fr: 'Francia (FR)',
-      eu: 'Europa completa (EU)',
+      es: 'España',
+      pt: 'Portugal',
+      fr: 'Francia',
+      eu: 'Europa completa',
     };
 
     const listEl = document.getElementById('bundles-list')!;
-
-    function formatKB(bytes: number): string {
-      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-    }
+    const fmt = (b: number) => b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / (1024 * 1024)).toFixed(1)} MB`;
 
     async function render() {
       const saved = await getAllMeta();
       const savedMap = new Map(saved.map((m) => [m.scope, m]));
       let manifest: Record<string, any> = {};
-
       if (navigator.onLine) {
         try {
           const resp = await fetch('/api/v1/manifest');
-          if (resp.ok) {
-            const data = await resp.json();
-            manifest = data.bundles || {};
-          }
+          if (resp.ok) manifest = (await resp.json()).bundles || {};
         } catch {}
       }
 
-      const scopes = ['es', 'pt', 'fr', 'eu'];
-      listEl.innerHTML = scopes
-        .map((scope) => {
-          const remote = manifest[scope];
-          const local = savedMap.get(scope);
-          const upToDate = remote && local && remote.sha256 === local.sha256;
-          return `
-            <div class="bg-white border-2 border-black rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 class="font-black text-lg">${LABELS[scope] || scope.toUpperCase()}</h2>
-                <p class="text-xs font-medium text-neutral-800 mt-1">
-                  ${remote ? `Remoto: <strong>${remote.count}</strong> repetidores · ${formatKB(remote.gzip_bytes)} gzip · ${remote.generated_at.slice(0, 10)}` : 'Manifiesto remoto no disponible (offline)'}
-                </p>
-                ${local ? `<p class="text-xs font-bold text-emerald-800 mt-0.5">Instalado: ${local.count} repetidores · v${local.sha256.slice(0, 8)} ${upToDate ? '(al día)' : '(actualización disponible)'}</p>` : `<p class="text-xs font-bold text-neutral-600 mt-0.5">No descargado en este dispositivo.</p>`}
-              </div>
-              <div class="flex gap-2">
-                <button data-dl="${scope}" class="dl-btn px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white border-2 border-black font-black text-xs">
-                  ${local ? (upToDate ? 'Reinstalar' : 'Actualizar') : 'Descargar'}
-                </button>
-                ${local ? `<button data-del="${scope}" class="del-btn px-3 py-2.5 rounded-xl border-2 border-black bg-white font-black text-xs">Borrar</button>` : ''}
-              </div>
+      listEl.innerHTML = ['es', 'pt', 'fr', 'eu'].map((scope) => {
+        const remote = manifest[scope];
+        const local = savedMap.get(scope);
+        const upToDate = remote && local && remote.sha256 === local.sha256;
+        return `
+          <div class="bg-white rounded-2xl border border-neutral-200 shadow-sm p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="font-bold text-lg text-neutral-950">${LABELS[scope]}</h2>
+              <p class="text-sm text-neutral-600 tabular-nums">
+                ${remote ? `${remote.count} rep · ${fmt(remote.gzip_bytes)}` : 'Sin conexión'}
+                ${local ? `<span class="text-emerald-700 font-semibold ml-1.5">${upToDate ? '✓ Guardado' : 'Actualización'}</span>` : ''}
+              </p>
             </div>
-          `;
-        })
-        .join('');
+            <div class="flex items-center gap-2 shrink-0">
+              <button data-dl="${scope}" class="dl-btn min-h-11 px-4 rounded-xl bg-neutral-950 text-white text-sm font-bold">
+                ${local ? (upToDate ? 'Actualizar' : 'Actualizar') : 'Descargar'}
+              </button>
+              ${local ? `<button data-del="${scope}" class="del-btn min-h-11 px-3 rounded-xl bg-neutral-100 text-neutral-700 text-sm font-semibold">Quitar</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
 
       listEl.querySelectorAll('.dl-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const scope = (btn as HTMLElement).dataset.dl!;
           const remote = manifest[scope];
-          btn.textContent = 'Descargando...';
+          btn.textContent = '…';
           try {
             const resp = await fetch(`/api/v1/bundles/${scope}.json`);
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            if (!resp.ok) throw new Error();
             const data = await resp.json();
-            await saveBundle(
+            await saveBundle(scope, {
               scope,
-              {
-                scope,
-                count: data.count || (data.repeaters || []).length,
-                size_bytes: remote?.size_bytes || 0,
-                gzip_bytes: remote?.gzip_bytes || 0,
-                sha256: remote?.sha256 || String(Date.now()),
-                generated_at: data.generated_at || new Date().toISOString(),
-                downloaded_at: new Date().toISOString(),
-              },
-              data.repeaters || []
-            );
+              count: data.count || (data.repeaters || []).length,
+              size_bytes: remote?.size_bytes || 0,
+              gzip_bytes: remote?.gzip_bytes || 0,
+              sha256: remote?.sha256 || String(Date.now()),
+              generated_at: data.generated_at || new Date().toISOString(),
+              downloaded_at: new Date().toISOString(),
+            }, data.repeaters || []);
             if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
             await render();
           } catch {

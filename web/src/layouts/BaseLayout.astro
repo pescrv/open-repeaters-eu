@@ -7,8 +7,8 @@ interface Props {
 }
 
 const {
-  title = 'Repetidores EU',
-  description = 'Repetidores de radioaficionado en Europa. Alto contraste, uso offline.',
+  title = 'REP EU — Repetidores de Radioaficionado',
+  description = 'Directorio abierto de repetidores de radioaficionado en Europa. Alto contraste y uso offline.',
 } = Astro.props;
 ---
 
@@ -19,31 +19,51 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Repetidores EU" />
+    <meta name="apple-mobile-web-app-title" content="REP EU" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
   </head>
-  <body class="min-h-screen flex flex-col bg-white text-black">
-    <header class="sticky top-0 z-30 border-b-4 border-black bg-white">
-      <div class="max-w-3xl mx-auto px-3 h-14 flex items-center justify-between gap-2">
-        <a href="/" class="font-black text-black text-xl tracking-tight">REP EU</a>
-        <nav class="flex items-center gap-1 text-base font-black">
-          <a href="/" class="px-3 py-1.5 rounded-lg border-2 border-black bg-white">GPS</a>
-          <a href="/offline/" class="px-3 py-1.5 rounded-lg border-2 border-black bg-white">OFFLINE</a>
-          <a href="/sources/" class="px-3 py-1.5 rounded-lg border-2 border-black bg-white">INFO</a>
+  <body class="min-h-screen flex flex-col bg-neutral-100 text-neutral-950 antialiased selection:bg-neutral-950 selection:text-white">
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-neutral-200">
+      <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+        <a href="/" class="flex items-center gap-2.5">
+          <span class="text-lg font-black tracking-tight text-neutral-950">REP EU</span>
+          <span id="offline-dot" class="hidden inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+            Offline listo
+          </span>
+        </a>
+        <nav class="flex items-center gap-1">
+          <a href="/offline/" class="min-h-10 px-3 inline-flex items-center rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 active:bg-neutral-200">Offline</a>
+          <a href="/sources/" class="min-h-10 px-3 inline-flex items-center rounded-xl text-sm font-semibold text-neutral-700 hover:bg-neutral-100 active:bg-neutral-200">Info</a>
         </nav>
       </div>
     </header>
 
-    <main class="flex-1 max-w-3xl w-full mx-auto px-3 py-3">
+    <main class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4 py-4">
       <slot />
     </main>
 
     <script is:inline>
+      try {
+        const req = indexedDB.open('open-repeaters-eu-db', 1);
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('meta')) return;
+          const tx = db.transaction('meta', 'readonly');
+          const c = tx.objectStore('meta').count();
+          c.onsuccess = () => {
+            if (c.result > 0) {
+              const dot = document.getElementById('offline-dot');
+              if (dot) dot.classList.remove('hidden');
+            }
+          };
+        };
+      } catch {}
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js').catch(() => {});
