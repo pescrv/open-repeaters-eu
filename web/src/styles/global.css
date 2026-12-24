@@ -8,10 +8,20 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased;
+    @apply bg-white text-black antialiased;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #000 !important;
+  font-size: 11px !important;
+}
+.leaflet-control-attribution a {
+  color: #0369a1 !important;
+  font-weight: 600;
 }

@@ -7,62 +7,44 @@ interface Props {
 }
 
 const {
-  title = 'Repetidores Europa — Directorio Abierto Offline-First',
-  description = 'Localizador abierto de repetidores de radioaficionado (FM, DMR, D-STAR, C4FM, EchoLink) en España, Portugal, Francia y Europa. Funciona sin conexión en iOS y Android.',
+  title = 'Repetidores Europa — Modo Campo',
+  description = 'Localizador abierto de repetidores de radioaficionado (FM, DMR, D-STAR, C4FM, EchoLink) en España, Portugal, Francia y Europa. Alto contraste y modo offline.',
 } = Astro.props;
 
 const adsEnabled = import.meta.env.PUBLIC_ADS_ENABLED === 'true';
 ---
 
 <!doctype html>
-<html lang="es" class="dark">
+<html lang="es">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#0369a1" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Repetidores EU" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <script is:inline>
-      (function () {
-        const stored = localStorage.getItem('theme');
-        if (stored === 'light') {
-          document.documentElement.classList.remove('dark');
-        } else {
-          document.documentElement.classList.add('dark');
-        }
-      })();
-    </script>
   </head>
-  <body class="min-h-screen flex flex-col">
-    <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
+  <body class="min-h-screen flex flex-col bg-neutral-100 text-black">
+    <header class="sticky top-0 z-30 border-b-2 border-black bg-white">
       <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-        <a href="/" class="flex items-center gap-2 font-bold text-slate-900 dark:text-white tracking-tight">
-          <img src="/icon.svg" alt="Logo" class="w-7 h-7 rounded-md" />
+        <a href="/" class="flex items-center gap-2 font-black text-black tracking-tight text-base">
+          <img src="/icon.svg" alt="Logo" class="w-7 h-7 rounded-md border border-black" />
           <span class="truncate">Repetidores EU</span>
         </a>
-        <nav class="flex items-center gap-1 sm:gap-2 text-sm font-medium">
-          <a href="/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">GPS</a>
-          <a href="/offline/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Offline</a>
-          <a href="/sources/" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Fuentes</a>
-          <button
-            id="theme-toggle"
-            type="button"
-            aria-label="Cambiar tema claro/oscuro"
-            class="ml-1 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs"
-          >
-            ☀️/🌙
-          </button>
+        <nav class="flex items-center gap-1 sm:gap-2 text-sm font-bold">
+          <a href="/" class="px-3 py-1.5 rounded-lg border-2 border-transparent hover:border-black">GPS / Mapa</a>
+          <a href="/offline/" class="px-3 py-1.5 rounded-lg border-2 border-transparent hover:border-black">Offline</a>
+          <a href="/sources/" class="px-3 py-1.5 rounded-lg border-2 border-transparent hover:border-black">Fuentes</a>
         </nav>
       </div>
     </header>
 
-    <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-5">
+    <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 py-4">
       <slot />
     </main>
 
@@ -70,37 +52,26 @@ const adsEnabled = import.meta.env.PUBLIC_ADS_ENABLED === 'true';
       <div id="ad-slot-wrapper" class="max-w-4xl w-full mx-auto px-4 pb-4 hidden">
         <aside
           aria-label="Patrocinio"
-          class="border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-3 text-center text-xs text-slate-500 dark:text-slate-400"
+          class="border-2 border-dashed border-neutral-700 rounded-xl p-3 text-center text-xs text-black"
         >
           Espacio reservado para patrocinio ético (solo visible con conexión).
         </aside>
       </div>
     )}
 
-    <footer class="border-t border-slate-200 dark:border-slate-800 py-5 text-xs text-slate-600 dark:text-slate-400">
+    <footer class="border-t-2 border-black bg-white py-4 text-xs font-medium text-black">
       <div class="max-w-4xl mx-auto px-4 flex flex-col sm:flex-row justify-between gap-2">
-        <p>
-          Datos abiertos con atribución: HearHam · BrandMeister · EchoLink.
-          Correcciones comunitarias: <span class="font-medium">CC-BY-4.0</span>.
-        </p>
-        <div class="flex gap-3">
-          <a href="/es/" class="hover:underline">España</a>
-          <a href="/pt/" class="hover:underline">Portugal</a>
-          <a href="/fr/" class="hover:underline">Francia</a>
-          <a href="/sources/" class="hover:underline">Licencias</a>
+        <p>Datos abiertos: HearHam · BrandMeister · EchoLink · Correcciones: <strong>CC-BY-4.0</strong>.</p>
+        <div class="flex gap-4 font-bold">
+          <a href="/es/" class="underline">España</a>
+          <a href="/pt/" class="underline">Portugal</a>
+          <a href="/fr/" class="underline">Francia</a>
+          <a href="/sources/" class="underline">Licencias</a>
         </div>
       </div>
     </footer>
 
     <script is:inline>
-      const btn = document.getElementById('theme-toggle');
-      if (btn) {
-        btn.addEventListener('click', () => {
-          const isDark = document.documentElement.classList.toggle('dark');
-          localStorage.setItem('theme', isDark ? 'dark' : 'light');
-        });
-      }
-      // Mostrar hueco publicitario solo si hay conexión (cero CLS offline)
       const adWrap = document.getElementById('ad-slot-wrapper');
       if (adWrap && navigator.onLine) {
         adWrap.classList.remove('hidden');
