@@ -15,9 +15,12 @@ import 'leaflet/dist/leaflet.css';
       </div>
     </div>
 
-    <div id="detail-map-card" class="hidden bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
-      <div id="detail-map" class="w-full h-72 z-0"></div>
-    </div>
+    <a id="detail-map-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden relative block bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
+      <div id="detail-map" class="w-full h-60 z-0 pointer-events-none"></div>
+      <span class="absolute bottom-2.5 right-2.5 z-10 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-bold text-neutral-950 shadow border border-neutral-200">
+        Abrir en OpenStreetMap ↗
+      </span>
+    </a>
   </section>
 
   <!-- Modal discreto de reporte -->
@@ -48,7 +51,7 @@ import 'leaflet/dist/leaflet.css';
     import { enqueueReport, getLocalRepeaters } from '../../lib/offlineDb';
 
     const root = document.getElementById('detail-root')!;
-    const mapCard = document.getElementById('detail-map-card')!;
+    const mapLink = document.getElementById('detail-map-link') as HTMLAnchorElement;
     const reportDialog = document.getElementById('report-dialog') as HTMLDialogElement;
 
     const params = new URLSearchParams(window.location.search);
@@ -206,13 +209,22 @@ import 'leaflet/dist/leaflet.css';
         </div>
       `;
 
-      // Mapa de ubicación (sin color blanco en el marcador)
+      // Mapa fijo (no interactivo); al pulsar abre OpenStreetMap en esa ubicación
       if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
-        mapCard.classList.remove('hidden');
-        const map = L.map('detail-map', { zoomControl: true }).setView([lat, lon], 12);
+        mapLink.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=14/${lat}/${lon}`;
+        mapLink.classList.remove('hidden');
+        const map = L.map('detail-map', {
+          zoomControl: false,
+          dragging: false,
+          touchZoom: false,
+          scrollWheelZoom: false,
+          doubleClickZoom: false,
+          boxZoom: false,
+          keyboard: false,
+          attributionControl: false,
+        }).setView([lat, lon], 12);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 18,
-          attribution: '&copy; OpenStreetMap',
         }).addTo(map);
         L.circleMarker([lat, lon], {
           radius: 10,
@@ -220,7 +232,7 @@ import 'leaflet/dist/leaflet.css';
           weight: 2.5,
           fillColor: modeFill(modes),
           fillOpacity: 1,
-        }).bindPopup(`<strong>${esc(r.callsign)}</strong><br/>${esc(place)}`).addTo(map);
+        }).addTo(map);
         setTimeout(() => map.invalidateSize(), 80);
       }
 

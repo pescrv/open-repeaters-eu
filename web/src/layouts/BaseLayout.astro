@@ -27,8 +27,8 @@ const {
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
   </head>
-  <body class="min-h-screen flex flex-col bg-neutral-100 text-neutral-950 antialiased selection:bg-neutral-950 selection:text-white">
-    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-neutral-200">
+  <body class="min-h-[100dvh] flex flex-col bg-neutral-100 text-neutral-950 antialiased selection:bg-neutral-950 selection:text-white">
+    <header class="sticky top-0 z-30 shrink-0 bg-white/95 backdrop-blur border-b border-neutral-200">
       <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
         <a href="/" class="flex items-center gap-2.5">
           <span class="text-lg font-black tracking-tight text-neutral-950">REP EU</span>
@@ -44,7 +44,7 @@ const {
       </div>
     </header>
 
-    <main class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4 py-4">
+    <main id="app-main" class="flex-1 flex flex-col max-w-3xl w-full mx-auto px-3 sm:px-4 py-3">
       <slot />
     </main>
 

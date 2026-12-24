@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 ---
 
 <BaseLayout title="REP EU — Repetidores cerca de mí">
-  <section class="space-y-3">
+  <section id="app-section" class="flex-1 flex flex-col gap-3 min-h-0">
     <!-- Aviso offline discreto y claro -->
     <div id="net-badge" role="status" class="hidden rounded-xl bg-amber-100 text-amber-950 px-4 py-2.5 text-sm font-semibold">
       Modo sin conexión · Base de datos local activa
@@ -90,9 +90,9 @@ import 'leaflet/dist/leaflet.css';
       </a>
     </div>
 
-    <!-- Vista Mapa (Leaflet + OpenStreetMap libre) -->
-    <div id="map-panel" class="hidden bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
-      <div id="map" class="w-full h-[65vh] min-h-[380px] z-0"></div>
+    <!-- Vista Mapa (ocupa exactamente el resto de la pantalla hasta abajo en móvil, sin scroll) -->
+    <div id="map-panel" class="hidden flex-1 min-h-0 bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
+      <div id="map" class="w-full h-full min-h-[260px] z-0"></div>
     </div>
 
     <!-- Vista Lista (cero cajas internas) -->
@@ -369,6 +369,8 @@ import 'leaflet/dist/leaflet.css';
       const isMap = view === 'map';
       mapPanel.classList.toggle('hidden', !isMap);
       resultsEl.classList.toggle('hidden', isMap);
+      document.body.classList.toggle('h-[100dvh]', isMap);
+      document.body.classList.toggle('overflow-hidden', isMap);
       viewMapBtn.setAttribute('aria-selected', String(isMap));
       viewListBtn.setAttribute('aria-selected', String(!isMap));
       if (isMap) {
@@ -377,6 +379,7 @@ import 'leaflet/dist/leaflet.css';
         viewListBtn.classList.remove('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
         viewListBtn.classList.add('text-neutral-700', 'font-semibold');
         renderMap(filteredItems());
+        setTimeout(() => mapInstance?.invalidateSize(), 100);
       } else {
         viewListBtn.classList.add('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
         viewListBtn.classList.remove('text-neutral-700', 'font-semibold');
