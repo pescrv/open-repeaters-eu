@@ -202,11 +202,11 @@ import 'leaflet/dist/leaflet.css';
 
     function modeColor(r: NearbyItem): string {
       const m = r.modes || [];
-      if (m.includes('FM')) return '#09090b';
-      if (m.includes('DMR')) return '#059669';
-      if (m.includes('D-STAR')) return '#6d28d9';
-      if (m.includes('C4FM')) return '#d97706';
-      return '#0284c7';
+      if (m.includes('FM')) return '#0284c7';      // azul intenso (FM)
+      if (m.includes('DMR')) return '#059669';     // verde esmeralda (DMR)
+      if (m.includes('D-STAR')) return '#7c3aed';  // violeta (D-STAR)
+      if (m.includes('C4FM')) return '#d97706';    // ámbar (C4FM)
+      return '#dc2626';                            // rojo (EchoLink / otros)
     }
 
     function filteredItems(): NearbyItem[] {
