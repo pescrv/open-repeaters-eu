@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from pipeline.connectors.base import BaseConnector, NormalizedRecord
-from pipeline.normalizers.country import classify_country, normalize_base_callsign
+from pipeline.normalizers.country import classify_country, is_european_country, normalize_base_callsign
 from pipeline.normalizers.frequency import (
     compute_duplex_and_offset,
     compute_tone_mode,
@@ -15,8 +15,8 @@ from pipeline.normalizers.frequency import (
     parse_power_watts,
     parse_tone,
 )
-from pipeline.normalizers.geo import is_in_europe
-from pipeline.normalizers.maidenhead import latlon_to_locator
+from pipeline.normalizers.geo import coord_matches_country, is_in_europe
+from pipeline.normalizers.maidenhead import clean_placeholder_city, latlon_to_locator
 from pipeline.normalizers.modes import normalize_modes
 
 HEARHAM_API_URL = "https://hearham.com/api/repeaters/v1"
@@ -80,12 +80,14 @@ class HearHamConnector(BaseConnector):
             if not modes:
                 modes = ["FM"]
 
-            city_raw = str(item.get("city") or "").strip() or None
+            city_raw = clean_placeholder_city(str(item.get("city") or "").strip() or None)
             desc = str(item.get("description") or "").strip() or None
             restriction = str(item.get("restriction") or "").strip() or None
             operational = item.get("operational")
             status = "active" if str(operational) in ("1", "True", "true") else "inactive"
             country = classify_country(callsign, lat, lon)
+            if not is_european_country(country) or not coord_matches_country(country, lat, lon):
+                continue
 
             records.append(
                 NormalizedRecord(

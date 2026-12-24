@@ -9,10 +9,10 @@ import zipfile
 from datetime import datetime, timezone
 
 from pipeline.connectors.base import BaseConnector, NormalizedRecord
-from pipeline.normalizers.country import classify_country, normalize_base_callsign
+from pipeline.normalizers.country import classify_country, is_european_country, normalize_base_callsign
 from pipeline.normalizers.frequency import freq_to_band
-from pipeline.normalizers.geo import is_in_europe
-from pipeline.normalizers.maidenhead import latlon_to_locator
+from pipeline.normalizers.geo import coord_matches_country, is_in_europe
+from pipeline.normalizers.maidenhead import clean_placeholder_city, latlon_to_locator
 
 ECHOLINK_KMZ_URL = "https://www.echolink.org/node_location.kmz"
 
@@ -66,10 +66,12 @@ class EchoLinkConnector(BaseConnector):
             node_match = _NODE_RE.search(desc)
             node_id = int(node_match.group(1)) if node_match else None
 
-            city = _extract_city(desc)
+            city = clean_placeholder_city(_extract_city(desc))
             base_cs = normalize_base_callsign(name)
             echolink_type = "R" if name.endswith("-R") else "L"
             country = classify_country(name, lat, lon)
+            if not is_european_country(country) or not coord_matches_country(country, lat, lon):
+                continue
             ext_id = str(node_id) if node_id is not None else name
 
             records.append(

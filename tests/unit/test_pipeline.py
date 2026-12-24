@@ -270,3 +270,24 @@ def test_threshold_guard_aborts_truncated_feed(tmp_path: Path):
     active_count = conn.execute("SELECT COUNT(*) FROM source_records WHERE is_active = 1").fetchone()[0]
     assert active_count == 120
     conn.close()
+
+
+def test_brandmeister_rejects_beijing_and_placeholders(tmp_path: Path):
+    bm = BrandMeisterConnector(user_agent="test/0.1", raw_cache_dir=tmp_path)
+    payload = json.dumps([
+        # Beijing with missing lon=0.0 landing near Valencia
+        {"id": 460001, "callsign": "BI1FRI", "tx": "438.5", "rx": "430.9", "lat": 39.5512, "lng": 0.0, "city": "BeiJing", "status": 3},
+        # Beijing with Pi-Star dummy (50.0, -3.0)
+        {"id": 208999, "callsign": "BG1UHX", "tx": "438.5", "rx": "430.9", "lat": 50.0, "lng": -3.0, "city": "Beijing", "status": 3},
+        # Spanish callsign with Pi-Star dummy (50.0, -3.0) and no locator
+        {"id": 214555, "callsign": "EA4BAD", "tx": "438.5", "rx": "430.9", "lat": 50.0, "lng": -3.0, "city": "Town, L0C4T0R", "status": 3},
+        # Valid Spanish repeater with clean city + locator
+        {"id": 214004, "callsign": "ED5ZAG", "tx": "438.2750", "rx": "430.6750", "colorcode": 1, "lat": 38.55899, "lng": -0.102, "city": "BENIDORM, IM98WN", "pep": 10, "status": 3},
+    ]).encode("utf-8")
+
+    total, recs = bm.parse(payload)
+    assert total == 4
+    assert len(recs) == 1
+    assert recs[0].callsign == "ED5ZAG"
+    assert recs[0].country_code == "ES"
+    assert recs[0].city == "Benidorm"

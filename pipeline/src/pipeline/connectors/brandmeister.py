@@ -6,10 +6,19 @@ import json
 from typing import Any
 
 from pipeline.connectors.base import BaseConnector, NormalizedRecord
-from pipeline.normalizers.country import classify_country, normalize_base_callsign
+from pipeline.normalizers.country import (
+    classify_country,
+    has_non_eu_city_keyword,
+    is_european_country,
+    normalize_base_callsign,
+)
 from pipeline.normalizers.frequency import compute_duplex_and_offset, freq_to_band, parse_power_watts
-from pipeline.normalizers.geo import is_in_europe
-from pipeline.normalizers.maidenhead import extract_locator_and_clean_city, latlon_to_locator
+from pipeline.normalizers.geo import coord_matches_country, is_in_europe, is_placeholder_coord
+from pipeline.normalizers.maidenhead import (
+    extract_locator_and_clean_city,
+    latlon_to_locator,
+    locator_to_latlon,
+)
 
 BRANDMEISTER_API_URL = "https://api.brandmeister.network/v2/device"
 
@@ -35,15 +44,40 @@ class BrandMeisterConnector(BaseConnector):
                 continue
             lat = _to_float(item.get("lat"))
             lon = _to_float(item.get("lng"))
-            if lat is None or lon is None or not is_in_europe(lat, lon):
-                continue
-
             dmr_id = _to_int(item.get("id"))
             callsign = str(item.get("callsign") or "").strip().upper()
             if not callsign and dmr_id:
                 callsign = str(dmr_id)
             if not callsign:
                 continue
+
+            embedded_loc, clean_city = extract_locator_and_clean_city(item.get("city"))
+            if has_non_eu_city_keyword(clean_city):
+                continue
+
+            country = classify_country(callsign, lat, lon, dmr_id=dmr_id)
+            if not is_european_country(country):
+                continue
+
+            # Descartar coordenadas placeholder de Pi-Star/MMDVMHost (50,-3 / 0,0 / lat=0 / lon=0)
+            bad_coord = (
+                lat is None
+                or lon is None
+                or is_placeholder_coord(lat, lon, strict_zero_axis=True)
+                or not is_in_europe(lat, lon)
+                or not coord_matches_country(country, lat, lon)
+            )
+            if bad_coord:
+                # Intentar recuperar desde el Maidenhead locator si cae dentro del país
+                if embedded_loc and len(embedded_loc) == 6:
+                    rec_ll = locator_to_latlon(embedded_loc)
+                    if rec_ll and is_in_europe(rec_ll[0], rec_ll[1]) and coord_matches_country(country, rec_ll[0], rec_ll[1]):
+                        lat, lon = rec_ll
+                    else:
+                        continue
+                else:
+                    continue
+
             base_cs = normalize_base_callsign(callsign)
 
             # BrandMeister: tx = repeater TX (user RX), rx = repeater RX (user TX)
@@ -52,22 +86,14 @@ class BrandMeisterConnector(BaseConnector):
             tx_mhz = round(tx_raw, 6) if tx_raw and tx_raw > 0 else None
             offset_mhz, duplex = compute_duplex_and_offset(rx_mhz, tx_mhz)
 
-            embedded_loc, clean_city = extract_locator_and_clean_city(item.get("city"))
             locator = embedded_loc if (embedded_loc and len(embedded_loc) == 6) else latlon_to_locator(lat, lon, 6)
 
             cc = _to_int(item.get("colorcode"))
             status_code = _to_int(item.get("status"))
-            status = "active" if status_code in (3, 4, None) else "inactive"
-            # BrandMeister status=3 is connected/online in v2 API; treat 0/1/2/etc as active if seen recently?
-            # Actually BrandMeister status values vary by master; keep active when last_seen exists.
             last_seen_raw = str(item.get("last_seen") or "").strip()
             last_seen_iso = _to_iso_utc(last_seen_raw)
-            if status_code == 0:
-                status = "inactive"
-            else:
-                status = "active"
+            status = "inactive" if status_code == 0 else "active"
 
-            country = classify_country(callsign, lat, lon, dmr_id=dmr_id)
             hw = str(item.get("hardware") or "").strip()
             linkname = str(item.get("linkname") or "").strip()
             notes_parts = [p for p in [linkname, hw] if p]

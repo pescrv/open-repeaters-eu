@@ -296,7 +296,7 @@ def rebuild_repeaters_and_apply_overrides(conn: sqlite3.Connection) -> dict[str,
         raise
 
 
-def run_all(cfg: PipelineConfig, only_source: str | None = None) -> dict[str, Any]:
+def run_all(cfg: PipelineConfig, only_source: str | None = None, full_refresh: bool = False) -> dict[str, Any]:
     conn = open_db(cfg.db_path)
     try:
         ensure_migrated(conn, cfg.migrations_dir)
@@ -310,12 +310,14 @@ def run_all(cfg: PipelineConfig, only_source: str | None = None) -> dict[str, An
         for connector in connectors:
             try:
                 raw_data, etag = connector.fetch_raw()
+                if full_refresh:
+                    conn.execute("UPDATE source_records SET is_active = 0 WHERE source_name = ?", (connector.name,))
                 res = ingest_connector(
                     conn,
                     connector,
                     raw_data=raw_data,
                     etag=etag,
-                    min_ratio=cfg.min_ratio,
+                    min_ratio=0.0 if full_refresh else cfg.min_ratio,
                     ttl_days=cfg.ttl_days,
                 )
                 results.append(res)
@@ -342,6 +344,7 @@ def main() -> None:
     parser.add_argument("--source", default=None, help="Run a single connector (hearham, brandmeister, echolink)")
     parser.add_argument("--db", default=None, help="Override DB_PATH")
     parser.add_argument("--bundles-dir", default=None, help="Override BUNDLES_DIR")
+    parser.add_argument("--full-refresh", action="store_true", help="Deactivate stale source_records before re-ingesting (preserves overrides and slugs)")
     args = parser.parse_args()
 
     cfg = PipelineConfig()
@@ -360,7 +363,7 @@ def main() -> None:
     elif args.bundles_dir:
         cfg = PipelineConfig(bundles_dir=Path(args.bundles_dir))
 
-    summary = run_all(cfg, only_source=args.source)
+    summary = run_all(cfg, only_source=args.source, full_refresh=args.full_refresh)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
 

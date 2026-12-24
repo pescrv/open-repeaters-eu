@@ -217,6 +217,7 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
         radius_km: float = Query(default=80.0, gt=0.0, le=500.0),
         mode: str | None = Query(default=None),
         band: str | None = Query(default=None),
+        exclude_hotspots: bool = Query(default=False),
         limit: int = Query(default=100, ge=1, le=500),
         conn: sqlite3.Connection = Depends(db_dep),
     ) -> dict[str, Any]:
@@ -236,6 +237,8 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
             if mode:
                 sql += " AND modes_json LIKE ?"
                 params.append(f'%"{mode.strip()}"%')
+            if exclude_hotspots:
+                sql += " AND NOT (primary_source = 'brandmeister' AND (coalesce(power_watts, 99) <= 2.0 OR lower(coalesce(notes, '')) LIKE '%mmdvm%'))"
 
             rows = conn.execute(sql, params).fetchall()
             results: list[dict[str, Any]] = []
