@@ -10,9 +10,9 @@ export default defineConfig({
     AstroPWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Repetidores Europa — Directorio Abierto',
-        short_name: 'Repetidores EU',
-        description: 'Directorio abierto offline-first de repetidores de radioaficionado en Europa (FM, DMR, D-STAR, C4FM, EchoLink).',
+        name: 'CQ Repeaters',
+        short_name: 'CQ Repeaters',
+        description: 'CQ Repeaters: directorio abierto offline-first de repetidores de radioaficionado en Europa (FM, DMR, D-STAR, C4FM, EchoLink).',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',

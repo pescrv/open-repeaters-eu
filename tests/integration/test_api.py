@@ -117,8 +117,19 @@ def test_nearby_and_chirp_csv_export(tmp_path: Path):
     assert rows[1][2] == "145.750000"
     assert rows[1][3] == "-"
     assert rows[1][4] == "0.600000"
-    assert rows[1][5] == "TSQL"
+    assert rows[1][5] == "Tone"
     assert rows[1][6] == "88.5"
+
+
+def test_chirp_limit_applies_after_filtering_and_filename(tmp_path: Path):
+    client = _seed_app(tmp_path)
+    # EA5RKU (DMR) ordena después; con radio amplio entran los dos y solo el FM se exporta
+    resp = client.get("/api/v1/export/chirp.csv?lat=39.47&lon=-0.376&radius_km=400&limit=1")
+    rows = list(csv.DictReader(io.StringIO(resp.text)))
+    assert [r["Name"] for r in rows] == ["EA4RKU"]
+    assert 'filename="cq-repeaters-chirp-nearby.csv"' in resp.headers["content-disposition"]
+    by_country = client.get("/api/v1/export/chirp.csv?country=ES&limit=1&power_w=50")
+    assert next(csv.DictReader(io.StringIO(by_country.text)))["Power"] == "50.0W"
 
 
 def test_report_submission_and_admin_approval_flow(tmp_path: Path):

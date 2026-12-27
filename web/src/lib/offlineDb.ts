@@ -47,6 +47,7 @@ export interface QueuedReport {
   created_at: string;
 }
 
+// Nombre anterior al cambio a CQ Repeaters: renombrarlo borraría los datos offline ya descargados
 const DB_NAME = 'open-repeaters-eu-db';
 const DB_VERSION = 1;
 

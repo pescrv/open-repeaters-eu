@@ -45,7 +45,7 @@ class GeoNamesPlacemap:
     def _cell(self, lat: float, lon: float) -> tuple[int, int]:
         return int(math.floor(lat / self.cell_size)), int(math.floor(lon / self.cell_size))
 
-    def load_from_cache(self, cache_dir: Path, user_agent: str = "OpenRepeatersEU/0.1") -> bool:
+    def load_from_cache(self, cache_dir: Path, user_agent: str = "CQRepeaters/0.1") -> bool:
         geo_dir = cache_dir / "geonames"
         geo_dir.mkdir(parents=True, exist_ok=True)
         cities_zip = geo_dir / "cities5000.zip"

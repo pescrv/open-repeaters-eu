@@ -3,7 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import 'leaflet/dist/leaflet.css';
 ---
 
-<BaseLayout title="Detalle de Repetidor — REP EU">
+<BaseLayout title="Detalle de Repetidor — CQ Repeaters">
   <section class="space-y-3">
     <a href="/" class="inline-flex items-center gap-1 text-sm font-bold text-neutral-700 hover:text-neutral-950 px-1 py-1">
       ← Volver
@@ -115,7 +115,7 @@ import 'leaflet/dist/leaflet.css';
       const place = r.city || r.region || r.country_code || '';
       const copyText = `${r.callsign} RX:${rx > 0 ? rx.toFixed(4) : '-'} TX:${tx ? tx.toFixed(4) : shift} T:${tone} ${modes.join('/')}`.trim();
 
-      document.title = `${r.callsign} — REP EU`;
+      document.title = `${r.callsign} — CQ Repeaters`;
 
       const modeBadges = modes
         .map((m) => `<span class="rounded-md px-2.5 py-0.5 text-xs font-bold ${modeBadgeClass(m)}">${esc(m)}</span>`)
@@ -183,7 +183,7 @@ import 'leaflet/dist/leaflet.css';
 
           <div class="flex flex-wrap gap-2">
             <button id="d-copy" type="button" class="min-h-11 px-4 rounded-xl bg-neutral-950 text-white text-sm font-bold">Copiar parámetros</button>
-            <a href="/api/v1/export/chirp.csv?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&radius_km=5" class="min-h-11 px-4 inline-flex items-center rounded-xl bg-neutral-100 text-neutral-900 text-sm font-bold hover:bg-neutral-200">Exportar CHIRP</a>
+            <a href="/api/v1/export/chirp.csv?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&radius_km=5${!r.duplex && r.echolink_node ? '&include_echolink=true' : ''}" class="min-h-11 px-4 inline-flex items-center rounded-xl bg-neutral-100 text-neutral-900 text-sm font-bold hover:bg-neutral-200">Exportar CHIRP</a>
             <button id="d-report" type="button" class="min-h-11 px-4 rounded-xl bg-neutral-100 text-neutral-700 text-sm font-semibold hover:bg-neutral-200">Reportar</button>
           </div>
         </article>

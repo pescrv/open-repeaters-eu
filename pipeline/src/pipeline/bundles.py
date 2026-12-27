@@ -110,6 +110,7 @@ def generate_bundles(conn: sqlite3.Connection, bundles_dir: Path) -> dict[str, A
 
     manifest = {
         "schema_version": 1,
+        "generator": "CQ Repeaters",
         "generated_at": generated_at,
         "bundles": manifest_bundles,
     }

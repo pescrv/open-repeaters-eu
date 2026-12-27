@@ -68,8 +68,7 @@ def compute_tone_mode(
 ) -> str:
     if dcs_code:
         return "DTCS"
-    if ctcss_tx and ctcss_rx:
-        return "TSQL"
+    # Nunca se infiere TSQL: que la fuente dé tono de recepción no garantiza que se emita
     if ctcss_tx:
         return "Tone"
     return ""

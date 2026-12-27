@@ -1,4 +1,4 @@
-"""Aplicación principal FastAPI para Directorio Abierto de Repetidores (Europa)."""
+"""Aplicación principal FastAPI de CQ Repeaters."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from api.schemas import (
     CommunityReportCreate,
     OverrideUpsertPayload,
 )
-from api.services.chirp import render_chirp_csv
+from api.services.chirp import DEFAULT_TX_POWER_W, is_exportable, render_chirp_csv
 from api.services.geo import bearing_deg, bounding_box, haversine_km
 from api.services.ratelimit import SlidingWindowRateLimiter
 
@@ -54,7 +54,7 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
     limiter = SlidingWindowRateLimiter()
 
     app = FastAPI(
-        title="Directorio Abierto de Repetidores (Europa) API",
+        title="CQ Repeaters API",
         version="0.1.0",
         description="API abierta y self-hosted para localización de repetidores de radioaficionado en Europa.",
     )
@@ -342,7 +342,9 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
         radius_km: float = Query(default=50.0, gt=0.0, le=500.0),
         country: str | None = Query(default=None, min_length=2, max_length=2),
         include_digital: bool = Query(default=False),
-        limit: int = Query(default=200, ge=1, le=999),
+        include_echolink: bool = Query(default=False),
+        power_w: float = Query(default=DEFAULT_TX_POWER_W, ge=0.1, le=100.0),
+        limit: int | None = Query(default=None, ge=1, le=999),
         conn: sqlite3.Connection = Depends(db_dep),
     ) -> Response:
         _check_read_limit(request)
@@ -352,6 +354,10 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
                 detail="CHIRP export pro gate is enabled on this instance.",
             )
         try:
+            # El límite se aplica DESPUÉS de filtrar: los hotspots DMR no deben consumir el cupo FM
+            def wanted(row: dict[str, Any]) -> bool:
+                return is_exportable(row, include_digital=include_digital, include_echolink=include_echolink)
+
             if lat is not None and lon is not None:
                 lat_min, lat_max, lon_min, lon_max = bounding_box(lat, lon, radius_km)
                 rows = conn.execute(
@@ -364,32 +370,31 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
                     """,
                     (lat_min, lat_max, lon_min, lon_max),
                 ).fetchall()
-                filtered = []
-                for row in rows:
+                nearby = []
+                for row in map(dict, rows):
                     d = haversine_km(lat, lon, row["lat"], row["lon"])
-                    if d <= radius_km:
-                        filtered.append((d, dict(row)))
-                filtered.sort(key=lambda pair: pair[0])
-                export_rows = [pair[1] for pair in filtered[:limit]]
-            elif country:
-                export_rows = [
-                    dict(r)
-                    for r in conn.execute(
-                        "SELECT * FROM repeaters WHERE is_active = 1 AND rx_freq_mhz > 0 AND country_code = ? ORDER BY callsign LIMIT ?",
-                        (country.upper(), limit),
-                    ).fetchall()
-                ]
+                    if d <= radius_km and wanted(row):
+                        nearby.append((d, row))
+                nearby.sort(key=lambda pair: pair[0])
+                export_rows = [pair[1] for pair in nearby[: limit or 200]]
             else:
-                export_rows = [
-                    dict(r)
-                    for r in conn.execute(
-                        "SELECT * FROM repeaters WHERE is_active = 1 AND rx_freq_mhz > 0 ORDER BY country_code, callsign LIMIT ?",
-                        (limit,),
-                    ).fetchall()
-                ]
+                sql = "SELECT * FROM repeaters WHERE is_active = 1 AND rx_freq_mhz > 0"
+                params: list[Any] = []
+                if country:
+                    sql += " AND country_code = ?"
+                    params.append(country.upper())
+                sql += " ORDER BY country_code, callsign, rx_freq_mhz"
+                rows = conn.execute(sql, params).fetchall()
+                export_rows = [r for r in map(dict, rows) if wanted(r)][: limit or 999]
 
-            csv_text = render_chirp_csv(export_rows, include_digital=include_digital)
-            filename = f"repeaters-chirp-{(country or 'nearby').lower()}.csv"
+            csv_text = render_chirp_csv(
+                export_rows,
+                include_digital=include_digital,
+                include_echolink=include_echolink,
+                tx_power_w=power_w,
+            )
+            scope = country.lower() if country and (lat is None or lon is None) else "nearby"
+            filename = f"cq-repeaters-chirp-{scope}.csv"
             return Response(
                 content=csv_text,
                 media_type="text/csv; charset=utf-8",

@@ -1,4 +1,4 @@
-"""Unit tests for the Open Repeaters Europe ETL pipeline.
+"""Unit tests for the CQ Repeaters ETL pipeline.
 
 Uses clearly separated synthetic fixtures inside tests/fixtures/ — never used in production.
 """

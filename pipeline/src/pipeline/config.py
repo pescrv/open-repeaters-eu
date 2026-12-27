@@ -28,7 +28,7 @@ class PipelineConfig:
     raw_cache_dir: Path = field(default_factory=lambda: Path(os.environ.get("RAW_CACHE_DIR", "/data/raw_cache")))
     bundles_dir: Path = field(default_factory=lambda: Path(os.environ.get("BUNDLES_DIR", "/data/bundles")))
     migrations_dir: Path = field(default_factory=lambda: Path(os.environ.get("MIGRATIONS_DIR", str(Path(__file__).resolve().parents[4] / "db" / "migrations"))))
-    user_agent: str = field(default_factory=lambda: os.environ.get("CONTACT_USER_AGENT", "OpenRepeatersEU/0.1 (+https://github.com/pescrv/open-repeaters-eu)"))
+    user_agent: str = field(default_factory=lambda: os.environ.get("CONTACT_USER_AGENT", "CQRepeaters/0.1 (+https://github.com/pescrv/open-repeaters-eu)"))
     enabled_countries: frozenset[str] = field(default_factory=lambda: parse_enabled_countries(os.environ.get("ENABLED_COUNTRIES", "ES,PT,FR")))
     etl_cron: str = field(default_factory=lambda: os.environ.get("ETL_CRON", "0 4 * * *"))
     ttl_days: int = field(default_factory=lambda: int(os.environ.get("ECHOLINK_TTL_DAYS", "30")))

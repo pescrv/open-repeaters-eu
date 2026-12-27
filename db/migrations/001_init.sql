@@ -1,5 +1,5 @@
 -- 001_init.sql
--- Esquema inicial SQLite (modo WAL) para Directorio Abierto de Repetidores (Europa)
+-- Esquema inicial SQLite (modo WAL) para CQ Repeaters
 
 PRAGMA foreign_keys = ON;
 

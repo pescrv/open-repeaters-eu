@@ -1,4 +1,8 @@
-# Directorio Abierto de Repetidores de Radioaficionado (Europa)
+# CQ Repeaters
+
+Directorio abierto de repetidores de radioaficionado (Europa). Producto hermano de CQ, con repositorio y despliegue propios. Antes se llamaba *Open Repeaters EU*; el repositorio, los contenedores, los dominios y la base IndexedDB del navegador conservan el nombre anterior.
+
+> **Sin licencia:** este repositorio todavía no tiene archivo `LICENSE`, así que el código no puede reutilizarse legalmente por terceros.
 
 Plataforma web abierta (**PWA offline-first + páginas SEO**) y **self-hosted** con Docker Compose para localizar repetidores de radioaficionado (**FM, DMR, D-STAR, C4FM y EchoLink**) mediante GPS en **España (`ES`)**, **Portugal (`PT`)**, **Francia (`FR`)** y el resto de **Europa**.
 
@@ -28,6 +32,20 @@ Sin suscripciones, sin bases de datos en la nube y sin scraping de fuentes priva
 | **ÖVSV (AT)** | `https://repeater.oevsv.at/en/list` | Deshabilitado (stub) | SPA Angular sin API REST/CSV pública documentada. |
 
 > **Propiedad intelectual:** Prohibido hacer scraping o ingestar RepeaterBook, EA3RCQ, URE, REP o listados privados sin permiso escrito. Las correcciones comunitarias viven en la tabla `overrides` (licencia `CC-BY-4.0`) y **nunca** son sobrescritas por el ETL.
+
+---
+
+## Exportación CHIRP
+
+`GET /api/v1/export/chirp.csv` (`lat`+`lon`+`radius_km`, o `country`).
+
+- Solo FM por defecto (`include_digital=true` para el resto); se omiten los marcados como inactivos.
+- El subtono se exporta como `Tone` (solo transmisión), nunca `TSQL`. DCS como `Cross` / `DTCS->`.
+- Los nodos EchoLink simplex (sin desplazamiento, sin verificar) se excluyen salvo `include_echolink=true`.
+- `power_w` es la potencia del equipo del usuario (5 W por defecto), no la del repetidor.
+- `TStep` se elige según la frecuencia (12.5, 5 o 6.25 kHz).
+
+**Cobertura incompleta:** el CSV solo contiene lo que publican las fuentes abiertas. HearHam trae muchos repetidores sin subtono (se marcan como `tono desconocido`) y le faltan muchos de 70 cm. Los listados de EA4T/URE no se ingieren: no declaran licencia de reutilización.
 
 ---
 

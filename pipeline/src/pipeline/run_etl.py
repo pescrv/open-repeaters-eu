@@ -354,7 +354,7 @@ def run_all(cfg: PipelineConfig, only_source: str | None = None, full_refresh: b
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    parser = argparse.ArgumentParser(description="Run Open Repeaters Europe ETL pipeline")
+    parser = argparse.ArgumentParser(description="Run CQ Repeaters ETL pipeline")
     parser.add_argument("--source", default=None, help="Run a single connector (hearham, brandmeister, echolink)")
     parser.add_argument("--db", default=None, help="Override DB_PATH")
     parser.add_argument("--bundles-dir", default=None, help="Override BUNDLES_DIR")

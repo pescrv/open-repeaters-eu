@@ -3,7 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import 'leaflet/dist/leaflet.css';
 ---
 
-<BaseLayout title="REP EU — Repetidores cerca de mí">
+<BaseLayout title="CQ Repeaters — Repetidores cerca de mí">
   <section id="app-section" class="flex-1 flex flex-col gap-3 min-h-0">
     <!-- Aviso offline discreto y claro -->
     <div id="net-badge" role="status" class="hidden rounded-xl bg-amber-100 text-amber-950 px-4 py-2.5 text-sm font-semibold">
@@ -66,6 +66,20 @@ import 'leaflet/dist/leaflet.css';
         <label class="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 cursor-pointer select-none">
           <input id="hide-hotspots" type="checkbox" checked class="w-4 h-4 accent-neutral-950" />
           Ocultar hotspots 1W
+        </label>
+
+        <label class="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 cursor-pointer select-none">
+          <input id="chirp-echolink" type="checkbox" class="w-4 h-4 accent-neutral-950" />
+          CHIRP: incluir nodos EchoLink simplex
+        </label>
+
+        <label class="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900">
+          CHIRP: potencia TX
+          <select id="chirp-power" class="min-h-10 rounded-xl bg-white px-2 text-sm font-bold">
+            <option value="5">5 W</option>
+            <option value="25">25 W</option>
+            <option value="50">50 W</option>
+          </select>
         </label>
       </div>
 
@@ -150,6 +164,8 @@ import 'leaflet/dist/leaflet.css';
     const searchInput = document.getElementById('search-input') as HTMLInputElement;
     const hideHotspotsEl = document.getElementById('hide-hotspots') as HTMLInputElement;
     const chirpBtn = document.getElementById('btn-chirp') as HTMLAnchorElement;
+    const chirpEchoEl = document.getElementById('chirp-echolink') as HTMLInputElement;
+    const chirpPowerSel = document.getElementById('chirp-power') as HTMLSelectElement;
     const viewListBtn = document.getElementById('view-list-btn')!;
     const viewMapBtn = document.getElementById('view-map-btn')!;
     const reportDialog = document.getElementById('report-dialog') as HTMLDialogElement;
@@ -405,11 +421,22 @@ import 'leaflet/dist/leaflet.css';
       filtersToggle.setAttribute('aria-expanded', String(open));
     });
 
+    function updateChirpLink() {
+      const where = currentCoords
+        ? `lat=${currentCoords.lat.toFixed(4)}&lon=${currentCoords.lon.toFixed(4)}&radius_km=${Number(radiusSel.value || '80')}`
+        : 'country=ES';
+      const echo = chirpEchoEl.checked ? '&include_echolink=true' : '';
+      chirpBtn.href = `/api/v1/export/chirp.csv?${where}&power_w=${chirpPowerSel.value}${echo}`;
+    }
+    chirpEchoEl.addEventListener('change', updateChirpLink);
+    chirpPowerSel.addEventListener('change', updateChirpLink);
+    updateChirpLink();
+
     async function loadNearby(lat: number, lon: number, label?: string) {
       currentCoords = { lat, lon };
       const radius = Number(radiusSel.value || '80');
       filtersSummary.textContent = `· ${radius} km`;
-      chirpBtn.href = `/api/v1/export/chirp.csv?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&radius_km=${radius}`;
+      updateChirpLink();
       const where = label || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
       statusLine.textContent = `Buscando cerca de ${where}…`;
 
