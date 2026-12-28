@@ -194,6 +194,9 @@ def merge_records(dedup_key: str, records: list[NormalizedRecord]) -> dict[str, 
     # Solo repetidores: fuera símplex y enlaces -L (suelen ser estaciones particulares en domicilios).
     node = abs(float(offset_mhz)) < 0.001 or echolink_type == "L"
 
+    # La app es para walkies FM de doble banda (Baofeng): solo FM en 2 m y 70 cm.
+    unusable = "FM" not in modes or not (136 <= float(rx_freq_mhz) <= 174 or 400 <= float(rx_freq_mhz) <= 520)
+
     # Hotspots personales: solo BrandMeister y con ID de usuario (7+ cifras), símplex o 2 W o menos.
     # Pueden estar en domicilios, así que no se publican.
     hotspot = sources == ["brandmeister"] and (
@@ -242,7 +245,7 @@ def merge_records(dedup_key: str, records: list[NormalizedRecord]) -> dict[str, 
         "sources_json": json.dumps(sources, ensure_ascii=False, separators=(",", ":")),
         "primary_source": sources[0],
         "last_seen_at": last_seen_at,
-        "is_active": 0 if pending or hotspot or node else 1,
+        "is_active": 0 if pending or hotspot or node or unusable else 1,
     }
 
 

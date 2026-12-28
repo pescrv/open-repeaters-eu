@@ -38,20 +38,11 @@ const { countryCode, countryName, subtitle } = Astro.props;
           <option value="ALL">Todas las bandas</option>
           <option value="2m">2m</option>
           <option value="70cm">70cm</option>
-          <option value="6m">6m</option>
-          <option value="23cm">23cm</option>
-          <option value="10m">10m</option>
-          <option value="13cm">13cm</option>
-          <option value="other">Otras</option>
         </select>
       </div>
 
       <div class="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button data-c-mode="ALL" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-950 text-white text-sm font-bold shrink-0">Todos</button>
-        <button data-c-mode="FM" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">FM</button>
-        <button data-c-mode="DMR" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">DMR</button>
-        <button data-c-mode="D-STAR" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">D-STAR</button>
-        <button data-c-mode="C4FM" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">C4FM</button>
         <button data-c-mode="EchoLink" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">EchoLink</button>
       </div>
     </div>

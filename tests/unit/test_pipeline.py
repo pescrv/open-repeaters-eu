@@ -300,7 +300,7 @@ def test_merge_hides_personal_hotspots():
     def rec(**kw):
         base = dict(source_name="brandmeister", external_id="1", callsign="EA1AAA", base_callsign="EA1AAA",
                     country_code="ES", lat=40.0, lon=-3.0, locator="IN80AA", band="70cm",
-                    rx_freq_mhz=438.2, tx_freq_mhz=430.6, offset_mhz=-7.6, modes=["DMR"])
+                    rx_freq_mhz=438.2, tx_freq_mhz=430.6, offset_mhz=-7.6, modes=["FM", "DMR"])
         return NormalizedRecord(**{**base, **kw})
 
     assert merge_records("k", [rec(dmr_id=214006, power_watts=15.0)])["is_active"] == 1
@@ -322,3 +322,18 @@ def test_merge_hides_simplex_and_links():
     assert merge_records("k", [rec()])["is_active"] == 1
     assert merge_records("k", [rec(offset_mhz=0.0, tx_freq_mhz=145.6)])["is_active"] == 0
     assert merge_records("k", [rec(echolink_type="L")])["is_active"] == 0
+
+
+def test_merge_publishes_only_fm_dual_band():
+    from pipeline.connectors.base import NormalizedRecord
+    from pipeline.dedup import merge_records
+
+    def rec(**kw):
+        base = dict(source_name="hearham", external_id="1", callsign="ED1AAA", base_callsign="ED1AAA",
+                    country_code="ES", lat=40.0, lon=-3.0, locator="IN80AA", band="2m",
+                    rx_freq_mhz=145.6, tx_freq_mhz=145.0, offset_mhz=-0.6, modes=["FM"])
+        return NormalizedRecord(**{**base, **kw})
+
+    assert merge_records("k", [rec(modes=["FM", "C4FM"])])["is_active"] == 1
+    assert merge_records("k", [rec(modes=["DMR"])])["is_active"] == 0
+    assert merge_records("k", [rec(band="6m", rx_freq_mhz=51.95, tx_freq_mhz=51.35)])["is_active"] == 0

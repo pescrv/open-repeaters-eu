@@ -79,11 +79,11 @@ def test_health_status_manifest_and_bundle_etag(tmp_path: Path):
 
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json()["active_repeaters"] == 2
+    assert r.json()["active_repeaters"] == 1  # el solo DMR no se publica
 
     st = client.get("/api/v1/status")
     assert st.status_code == 200
-    assert st.json()["countries"]["ES"] == 2
+    assert st.json()["countries"]["ES"] == 1
 
     m = client.get("/api/v1/manifest")
     assert m.status_code == 200
@@ -92,7 +92,7 @@ def test_health_status_manifest_and_bundle_etag(tmp_path: Path):
 
     b = client.get("/api/v1/bundles/es.json")
     assert b.status_code == 200
-    assert b.json()["count"] == 2
+    assert b.json()["count"] == 1
     b_etag = b.headers["etag"]
     assert client.get("/api/v1/bundles/es.json", headers={"If-None-Match": b_etag}).status_code == 304
 
@@ -123,7 +123,7 @@ def test_nearby_and_chirp_csv_export(tmp_path: Path):
 
 def test_chirp_limit_applies_after_filtering_and_filename(tmp_path: Path):
     client = _seed_app(tmp_path)
-    # EA5RKU (DMR) ordena después; con radio amplio entran los dos y solo el FM se exporta
+    # EA5RKU es solo DMR: no se publica ni se exporta
     resp = client.get("/api/v1/export/chirp.csv?lat=39.47&lon=-0.376&radius_km=400&limit=1")
     rows = list(csv.DictReader(io.StringIO(resp.text)))
     assert [r["Name"] for r in rows] == ["EA4RKU"]
@@ -207,7 +207,7 @@ def test_search_filters_channels_special_chars_and_geocode(tmp_path: Path):
             "latitude": 39.4699,
             "longitude": -0.3763,
             "city": "Málaga",
-            "mode": "D-STAR",
+            "mode": "FM D-STAR",
             "encode": "",
             "decode": "",
             "frequency": 438650000,

@@ -98,11 +98,6 @@ import 'leaflet/dist/leaflet.css';
               <option value="ALL">Todas las bandas</option>
               <option value="2m">2m (144 MHz)</option>
               <option value="70cm">70cm (430 MHz)</option>
-              <option value="6m">6m (50 MHz)</option>
-              <option value="23cm">23cm (1.2 GHz)</option>
-              <option value="10m">10m (28 MHz)</option>
-              <option value="13cm">13cm (2.3 GHz)</option>
-              <option value="other">Otras</option>
             </select>
           </label>
 
@@ -144,7 +139,7 @@ import 'leaflet/dist/leaflet.css';
         </div>
 
         <div class="pt-2 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
-          <label class="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 cursor-pointer select-none">
+          <label class="hidden">
             <input id="chirp-echolink" type="checkbox" class="w-4 h-4 accent-neutral-950" />
             CHIRP: incluir nodos EchoLink simplex
           </label>
@@ -168,10 +163,6 @@ import 'leaflet/dist/leaflet.css';
       <!-- Strip horizontal de modos -->
       <div class="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button data-mode="ALL" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-950 text-white text-sm font-bold shrink-0">Todos</button>
-        <button data-mode="FM" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">FM</button>
-        <button data-mode="DMR" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">DMR</button>
-        <button data-mode="D-STAR" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">D-STAR</button>
-        <button data-mode="C4FM" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">C4FM</button>
         <button data-mode="EchoLink" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">EchoLink</button>
       </div>
 
