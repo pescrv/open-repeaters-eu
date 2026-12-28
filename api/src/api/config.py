@@ -15,6 +15,7 @@ def _parse_csv_env(raw: str) -> list[str]:
 class ApiConfig:
     db_path: Path = field(default_factory=lambda: Path(os.environ.get("DB_PATH", "/data/db/repeaters.db")))
     bundles_dir: Path = field(default_factory=lambda: Path(os.environ.get("BUNDLES_DIR", "/data/bundles")))
+    raw_cache_dir: Path = field(default_factory=lambda: Path(os.environ.get("RAW_CACHE_DIR", "/data/raw_cache")))
     migrations_dir: Path = field(default_factory=lambda: Path(os.environ.get("MIGRATIONS_DIR", str(Path(__file__).resolve().parents[4] / "db" / "migrations"))))
     admin_api_token: str = field(default_factory=lambda: os.environ.get("ADMIN_API_TOKEN", ""))
     report_ip_salt: str = field(default_factory=lambda: os.environ.get("REPORT_IP_SALT", "default-ephemeral-salt"))

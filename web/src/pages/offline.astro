@@ -33,7 +33,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       let manifest: Record<string, any> = {};
       if (navigator.onLine) {
         try {
-          const resp = await fetch('/api/v1/manifest');
+          const resp = await fetch('/api/v1/manifest', { cache: 'no-cache' });
           if (resp.ok) manifest = (await resp.json()).bundles || {};
         } catch {}
       }
@@ -41,19 +41,25 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       listEl.innerHTML = ['es', 'pt', 'fr', 'eu'].map((scope) => {
         const remote = manifest[scope];
         const local = savedMap.get(scope);
-        const upToDate = remote && local && remote.sha256 === local.sha256;
+        const upToDate = remote && local && remote.sha256 === local.sha256 && remote.count === local.count;
+        const btnLabel = !local ? 'Descargar' : (upToDate ? 'Re-descargar' : 'Actualizar');
+        const statusText = local
+          ? (remote
+              ? (upToDate ? '✓ Actualizado' : '↻ Nueva versión disponible')
+              : `✓ Guardado (${local.count} rep)`)
+          : '';
         return `
           <div class="bg-white rounded-2xl border border-neutral-200 shadow-sm p-4 flex items-center justify-between gap-3">
             <div class="min-w-0">
               <h2 class="font-bold text-lg text-neutral-950">${LABELS[scope]}</h2>
               <p class="text-sm text-neutral-600 tabular-nums">
                 ${remote ? `${remote.count} rep · ${fmt(remote.gzip_bytes)}` : 'Sin conexión'}
-                ${local ? `<span class="text-emerald-700 font-semibold ml-1.5">${upToDate ? '✓ Guardado' : 'Actualización'}</span>` : ''}
+                ${statusText ? `<span class="${upToDate || !remote ? 'text-emerald-700' : 'text-amber-700'} font-semibold ml-1.5">${statusText}</span>` : ''}
               </p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <button data-dl="${scope}" class="dl-btn min-h-11 px-4 rounded-xl bg-neutral-950 text-white text-sm font-bold">
-                ${local ? (upToDate ? 'Actualizar' : 'Actualizar') : 'Descargar'}
+                ${btnLabel}
               </button>
               ${local ? `<button data-del="${scope}" class="del-btn min-h-11 px-3 rounded-xl bg-neutral-100 text-neutral-700 text-sm font-semibold">Quitar</button>` : ''}
             </div>
@@ -67,7 +73,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           const remote = manifest[scope];
           btn.textContent = '…';
           try {
-            const resp = await fetch(`/api/v1/bundles/${scope}.json`);
+            const resp = await fetch(`/api/v1/bundles/${scope}.json`, { cache: 'no-cache' });
             if (!resp.ok) throw new Error();
             const data = await resp.json();
             await saveBundle(scope, {

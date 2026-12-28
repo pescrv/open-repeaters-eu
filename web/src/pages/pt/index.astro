@@ -1,27 +1,9 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import CountryDirectory from '../../components/CountryDirectory.astro';
 ---
 
-<BaseLayout title="Repetidores en Portugal (PT) — CQ Repeaters">
-  <section class="space-y-4">
-    <div class="bg-white border-2 border-black rounded-2xl p-5">
-      <h1 class="text-2xl font-black">Repetidores en Portugal (PT)</h1>
-      <p class="text-sm font-medium mt-1">
-        Datos abiertos de HearHam, BrandMeister y EchoLink. <a href="/api/v1/export/chirp.csv?country=PT" class="underline font-bold text-sky-800">CSV CHIRP</a>
-      </p>
-    </div>
-    <div id="country-list" class="grid gap-2">
-      <p class="text-sm font-bold">Cargando repetidores de Portugal...</p>
-    </div>
-  </section>
-  <script is:inline define:vars={{ cc: 'PT' }}>
-    fetch(`/api/v1/repeaters?country=${cc}&limit=100`)
-      .then((r) => r.json())
-      .then((data) => {
-        const el = document.getElementById('country-list');
-        const rows = data.repeaters || [];
-        if (!rows.length) { el.innerHTML = '<p class="text-sm font-bold">Sin datos cargados.</p>'; return; }
-        el.innerHTML = rows.map((r) => `<div class="bg-white border-2 border-black rounded-xl p-3 flex justify-between items-center text-sm"><div><strong>${r.callsign}</strong> · ${r.city || r.locator}</div><div class="tabular-nums font-bold text-xs">${r.rx_freq_mhz > 0 ? r.rx_freq_mhz.toFixed(4) + ' MHz' : ''} ${r.duplex || ''} · ${(r.modes || []).join('/')}</div></div>`).join('');
-      });
-  </script>
-</BaseLayout>
+<CountryDirectory
+  countryCode="PT"
+  countryName="Portugal"
+  subtitle="Datos abiertos de HearHam, BrandMeister y EchoLink"
+/>

@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 
 <BaseLayout title="Detalle de Repetidor — CQ Repeaters">
   <section class="space-y-3">
-    <a href="/" class="inline-flex items-center gap-1 text-sm font-bold text-neutral-700 hover:text-neutral-950 px-1 py-1">
+    <a id="back-link" href="/" class="inline-flex items-center gap-1 text-sm font-bold text-neutral-700 hover:text-neutral-950 px-1 py-1">
       ← Volver
     </a>
 
@@ -48,11 +48,27 @@ import 'leaflet/dist/leaflet.css';
 
   <script>
     import L from 'leaflet';
+    import {
+      computeIaruChannel,
+      extractLookupCallsign,
+      qrzLookupUrl,
+      repeaterBookSearchUrl,
+    } from '../../lib/channels';
     import { enqueueReport, getLocalRepeaters } from '../../lib/offlineDb';
 
     const root = document.getElementById('detail-root')!;
     const mapLink = document.getElementById('detail-map-link') as HTMLAnchorElement;
     const reportDialog = document.getElementById('report-dialog') as HTMLDialogElement;
+    const backLink = document.getElementById('back-link') as HTMLAnchorElement;
+
+    backLink.addEventListener('click', (e) => {
+      try {
+        if (document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1) {
+          e.preventDefault();
+          window.history.back();
+        }
+      } catch {}
+    });
 
     const params = new URLSearchParams(window.location.search);
     const key = params.get('slug') || params.get('id') || '';
@@ -116,19 +132,32 @@ import 'leaflet/dist/leaflet.css';
       const tone = dcs ? `DCS ${dcs}` : r.ctcss_tx ? `${Number(r.ctcss_tx).toFixed(1)} Hz` : 'Sin subtono';
       const modes: string[] = Array.isArray(r.modes) ? r.modes : ['FM'];
       const sources: string[] = Array.isArray(r.sources) ? r.sources : [r.primary_source || ''];
-      const baseCall = String(r.base_callsign || r.callsign || '').replace(/[-/](R|L)$/i, '');
+      const channel = computeIaruChannel(r);
+      const lookupCall = extractLookupCallsign(r.callsign, r.base_callsign);
       const lat = Number(r.lat);
       const lon = Number(r.lon);
       const place = r.city || r.region || r.country_code || '';
-      const copyText = `${r.callsign} RX:${rx > 0 ? rx.toFixed(4) : '-'} TX:${tx ? tx.toFixed(4) : shift} T:${tone} ${modes.join('/')}`.trim();
+      const copyText = [
+        r.callsign,
+        channel ? `[${channel.label}]` : '',
+        `RX:${rx > 0 ? rx.toFixed(4) : '-'}`,
+        `TX:${tx ? tx.toFixed(4) : shift}`,
+        `T:${tone}`,
+        modes.join('/'),
+      ].filter(Boolean).join(' ');
 
-      document.title = `${r.callsign} — CQ Repeaters`;
+      document.title = `${r.callsign}${channel ? ` (${channel.label})` : ''} — CQ Repeaters`;
 
       const modeBadges = modes
         .map((m) => `<span class="rounded-md px-2.5 py-0.5 text-xs font-bold ${modeBadgeClass(m)}">${esc(m)}</span>`)
         .join('');
+      const channelBadge = channel
+        ? `<span class="rounded-md bg-sky-100 text-sky-950 px-2.5 py-0.5 text-xs font-bold font-mono">${esc(channel.label)}</span>`
+        : '';
 
-      const rows: Array<[string, string]> = [
+      const rows: Array<[string, string]> = [];
+      if (channel) rows.push(['Canal IARU R1', channel.label]);
+      rows.push(
         ['RX (escucha)', rx > 0 ? `${rx.toFixed(4)} MHz` : '—'],
         ['TX (transmite)', tx ? `${tx.toFixed(4)} MHz` : 'Simplex'],
         ['Desplazamiento', shift],
@@ -139,7 +168,7 @@ import 'leaflet/dist/leaflet.css';
         ['Coordenadas', `${lat.toFixed(5)}, ${lon.toFixed(5)}`],
         ['Estado', r.status === 'active' ? 'Activo' : r.status === 'unverified' ? 'Sin verificar' : 'Inactivo'],
         ['Fuentes', sources.filter(Boolean).map((s) => SOURCE_LABELS[s] ?? s).join(', ')],
-      ];
+      );
       if (r.dmr_id) rows.push(['DMR ID', String(r.dmr_id)]);
       if (r.dmr_cc != null) rows.push(['Color Code', String(r.dmr_cc)]);
       if (r.echolink_node) rows.push(['Nodo EchoLink', `#${r.echolink_node}`]);
@@ -148,20 +177,21 @@ import 'leaflet/dist/leaflet.css';
       if (r.last_seen_at) rows.push(['Última vez visto', String(r.last_seen_at).slice(0, 10)]);
       if (r.notes) rows.push(['Notas', String(r.notes)]);
 
-      const refLinks: Array<{ label: string; url: string }> = [
-        {
-          label: 'RepeaterBook (EU)',
-          url: `https://www.repeaterbook.com/row_repeaters/keyword.php?func=result&callsign=${encodeURIComponent(baseCall)}`,
-        },
-        {
-          label: 'QRZ.com',
-          url: `https://www.qrz.com/db/${encodeURIComponent(baseCall)}`,
-        },
-      ];
+      const refLinks: Array<{ label: string; url: string }> = [];
       if (r.dmr_id) {
-        refLinks.unshift({
+        refLinks.push({
           label: 'BrandMeister',
           url: `https://brandmeister.network/?page=repeater&id=${encodeURIComponent(String(r.dmr_id))}`,
+        });
+      }
+      if (lookupCall) {
+        refLinks.push({
+          label: `RepeaterBook (${lookupCall})`,
+          url: repeaterBookSearchUrl(lookupCall),
+        });
+        refLinks.push({
+          label: `QRZ.com (${lookupCall})`,
+          url: qrzLookupUrl(lookupCall),
         });
       }
       if (r.echolink_node) {
@@ -177,6 +207,7 @@ import 'leaflet/dist/leaflet.css';
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <h1 class="text-3xl font-black tracking-tight text-neutral-950">${esc(r.callsign)}</h1>
+                ${channelBadge}
                 ${modeBadges}
                 ${sources.length >= 2 ? `<span class="rounded-md bg-emerald-100 text-emerald-900 px-2 py-0.5 text-xs font-bold">✓ ${sources.length} fuentes</span>` : ''}
               </div>
@@ -204,16 +235,19 @@ import 'leaflet/dist/leaflet.css';
           `).join('')}
         </div>
 
-        <div class="bg-white rounded-2xl border border-neutral-200 shadow-sm p-4 space-y-2.5">
-          <h2 class="text-sm font-bold text-neutral-950">Referencias externas</h2>
-          <div class="flex flex-wrap gap-2">
-            ${refLinks.map((l) => `
-              <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="min-h-10 px-3.5 inline-flex items-center rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-semibold">
-                ${esc(l.label)} ↗
-              </a>
-            `).join('')}
+        ${refLinks.length ? `
+          <div class="bg-white rounded-2xl border border-neutral-200 shadow-sm p-4 space-y-2.5">
+            <h2 class="text-sm font-bold text-neutral-950">Referencias externas</h2>
+            <div class="flex flex-wrap gap-2">
+              ${refLinks.map((l) => `
+                <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="min-h-10 px-3.5 inline-flex items-center rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-semibold">
+                  ${esc(l.label)} ↗
+                </a>
+              `).join('')}
+            </div>
+            ${lookupCall ? `<p class="text-xs text-neutral-500">Búsqueda por indicativo base <span class="font-mono font-semibold text-neutral-700">${esc(lookupCall)}</span>. No todos los repetidores (en especial licencias automáticas o locales) tienen ficha en QRZ.com o RepeaterBook.</p>` : ''}
           </div>
-        </div>
+        ` : ''}
       `;
 
       // Mapa fijo (no interactivo); al pulsar abre OpenStreetMap en esa ubicación

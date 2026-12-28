@@ -7,6 +7,8 @@ import io
 import json
 from typing import Iterable, Mapping, Any
 
+from api.services.channels import compute_channel_for_row
+
 CHIRP_COLUMNS = [
     "Location",
     "Name",
@@ -105,9 +107,11 @@ def render_chirp_csv(
             note = "Nodo EchoLink simplex sin verificar"
         elif duplex and not ctcss and not dcs_code and (not modes or "FM" in modes):
             note = "tono desconocido"
+        ch = compute_channel_for_row(row)
+        ch_label = ch.label if ch else ""
         city = str(row.get("city") or "").strip()
         source = str(row.get("primary_source") or "")
-        comment = " · ".join(p for p in [note, city, "/".join(modes), source] if p)[:80]
+        comment = " · ".join(p for p in [note, ch_label, city, "/".join(modes), source] if p)[:80]
 
         writer.writerow([
             location,

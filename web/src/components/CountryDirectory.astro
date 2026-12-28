@@ -1,0 +1,274 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+interface Props {
+  countryCode: string;
+  countryName: string;
+  subtitle: string;
+}
+
+const { countryCode, countryName, subtitle } = Astro.props;
+---
+
+<BaseLayout title={`Repetidores en ${countryName} (${countryCode}) — CQ Repeaters`}>
+  <section id="country-root" data-country={countryCode} data-country-name={countryName} class="space-y-3">
+    <div class="bg-white rounded-2xl border border-neutral-200 shadow-sm p-4 sm:p-5 space-y-2">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 class="text-2xl font-black tracking-tight text-neutral-950">Repetidores en {countryName} ({countryCode})</h1>
+        <a href={`/?country=${countryCode}`} class="text-sm font-bold text-neutral-700 hover:text-neutral-950 hover:underline">
+          Abrir en buscador y mapa →
+        </a>
+      </div>
+      <p class="text-sm text-neutral-600">
+        {subtitle} · <a href="/offline/" class="underline font-semibold text-neutral-900">Descargar offline</a> · <a href={`/api/v1/export/chirp.csv?country=${countryCode}`} class="underline font-semibold text-neutral-900">Exportar CHIRP</a>
+      </p>
+    </div>
+
+    <!-- Filtros -->
+    <div class="space-y-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          id="c-search"
+          type="search"
+          aria-label={`Buscar repetidores en ${countryName}`}
+          placeholder="Indicativo, canal (R0, RV48, R70), ciudad o MHz…"
+          class="flex-1 min-w-[200px] min-h-11 px-3.5 rounded-xl bg-white border border-neutral-200 text-sm sm:text-base text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-950"
+        />
+        <select id="c-band" aria-label="Banda" class="min-h-11 px-3 rounded-xl bg-white border border-neutral-200 text-sm font-bold text-neutral-900">
+          <option value="ALL">Todas las bandas</option>
+          <option value="2m">2m</option>
+          <option value="70cm">70cm</option>
+          <option value="6m">6m</option>
+          <option value="23cm">23cm</option>
+          <option value="10m">10m</option>
+          <option value="13cm">13cm</option>
+          <option value="other">Otras</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button data-c-mode="ALL" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-950 text-white text-sm font-bold shrink-0">Todos</button>
+        <button data-c-mode="FM" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">FM</button>
+        <button data-c-mode="DMR" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">DMR</button>
+        <button data-c-mode="D-STAR" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">D-STAR</button>
+        <button data-c-mode="C4FM" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">C4FM</button>
+        <button data-c-mode="EchoLink" type="button" class="c-mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0">EchoLink</button>
+      </div>
+    </div>
+
+    <p id="c-status" class="text-sm font-medium text-neutral-600 px-1">Cargando repetidores de {countryName}…</p>
+
+    <div id="country-list" class="space-y-2.5"></div>
+  </section>
+
+  <script>
+    import { computeIaruChannel, matchesRepeaterQuery, offsetOf, rxOf, txOf } from '../lib/channels';
+    import { getLocalRepeaters, type RepeaterItem } from '../lib/offlineDb';
+
+    const section = document.getElementById('country-root')!;
+    const cc = (section.dataset.country || 'ES').toUpperCase();
+    const countryName = section.dataset.countryName || cc;
+
+    const searchInput = document.getElementById('c-search') as HTMLInputElement;
+    const bandSelect = document.getElementById('c-band') as HTMLSelectElement;
+    const statusEl = document.getElementById('c-status')!;
+    const listEl = document.getElementById('country-list')!;
+
+    let allItems: RepeaterItem[] = [];
+    let activeMode = 'ALL';
+    let activeBand = 'ALL';
+    let query = '';
+    let isOfflineSource = false;
+    let offlineNoData = false;
+
+    const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+    const dcsOf = (r: RepeaterItem) => r.dcs ?? (r as unknown as Record<string, string | null>).dcs_code ?? null;
+
+    function modeBadgeClass(m: string): string {
+      if (m === 'FM') return 'bg-neutral-900 text-white';
+      if (m === 'DMR') return 'bg-emerald-100 text-emerald-950';
+      if (m === 'D-STAR') return 'bg-violet-100 text-violet-950';
+      if (m === 'C4FM') return 'bg-amber-100 text-amber-950';
+      return 'bg-sky-100 text-sky-950';
+    }
+
+    function toneText(r: RepeaterItem): string | null {
+      const dcs = dcsOf(r);
+      if (dcs) return `DCS ${dcs}`;
+      if (r.ctcss_tx) return r.ctcss_tx.toFixed(1);
+      return null;
+    }
+
+    function shiftText(r: RepeaterItem): string {
+      const off = offsetOf(r);
+      const dup = r.duplex || '';
+      if (!dup || Math.abs(off) < 0.0005) return 'Simplex';
+      return `${dup}${Math.abs(off).toFixed(3)}`;
+    }
+
+    function copyText(r: RepeaterItem): string {
+      const rx = rxOf(r);
+      const tx = txOf(r);
+      const tone = toneText(r);
+      const ch = computeIaruChannel(r);
+      return [
+        r.callsign,
+        ch ? `[${ch.label}]` : '',
+        `RX:${rx > 0 ? rx.toFixed(4) : '-'}`,
+        `TX:${tx ? tx.toFixed(4) : shiftText(r)}`,
+        tone ? `T:${tone}` : '',
+        (r.modes || ['FM']).join('/'),
+      ].filter(Boolean).join(' ');
+    }
+
+    function render() {
+      document.querySelectorAll('.c-mode-chip').forEach((c) => {
+        const isSel = (c as HTMLElement).dataset.cMode === activeMode;
+        c.classList.toggle('bg-neutral-950', isSel);
+        c.classList.toggle('text-white', isSel);
+        c.classList.toggle('font-bold', isSel);
+        c.classList.toggle('bg-neutral-200/80', !isSel);
+        c.classList.toggle('text-neutral-800', !isSel);
+        c.classList.toggle('font-semibold', !isSel);
+      });
+
+      const q = query.trim();
+      const filtered = allItems.filter((r) => {
+        if (activeMode !== 'ALL' && !(r.modes || []).includes(activeMode)) return false;
+        if (activeBand !== 'ALL' && (r.band || '').toLowerCase() !== activeBand) return false;
+        if (q && !matchesRepeaterQuery(r, q)) return false;
+        return true;
+      });
+
+      const prefix = isOfflineSource ? 'Offline · ' : '';
+      const ctx: string[] = [countryName];
+      if (activeBand !== 'ALL') ctx.push(activeBand);
+      if (activeMode !== 'ALL') ctx.push(activeMode);
+      if (q) ctx.push(`«${q}»`);
+      statusEl.textContent = `${prefix}${filtered.length} de ${allItems.length} repetidores · ${ctx.join(' · ')}`;
+
+      if (!filtered.length) {
+        if (offlineNoData) {
+          listEl.innerHTML = `
+            <div class="bg-white rounded-2xl border border-neutral-200 p-5 space-y-3 shadow-sm">
+              <h2 class="text-base font-black text-neutral-950">Sin datos offline de ${esc(countryName)}</h2>
+              <p class="text-sm text-neutral-600">No hay conexión y el paquete de ${esc(countryName)} no está descargado en este dispositivo.</p>
+              <a href="/offline/" class="min-h-10 px-4 inline-flex items-center rounded-xl bg-neutral-950 text-white text-sm font-bold">Ir a Paquetes offline</a>
+            </div>
+          `;
+          return;
+        }
+        const reasons: string[] = [];
+        if (activeBand !== 'ALL') reasons.push(`banda ${activeBand}`);
+        if (activeMode !== 'ALL') reasons.push(`modo ${activeMode}`);
+        if (q) reasons.push(`búsqueda «${q}»`);
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl border border-neutral-200 p-5 space-y-3 shadow-sm">
+            <h2 class="text-base font-black text-neutral-950">No se encontraron repetidores en ${esc(countryName)}</h2>
+            <p class="text-sm text-neutral-600">Filtros aplicados: ${esc(reasons.join(' · ') || 'ninguno')}.</p>
+            <div class="flex flex-wrap gap-2">
+              ${activeMode !== 'ALL' ? `<button type="button" data-c-reset="mode" class="min-h-10 px-3.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-bold">Ver todos los modos</button>` : ''}
+              ${activeBand !== 'ALL' ? `<button type="button" data-c-reset="band" class="min-h-10 px-3.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-bold">Ver todas las bandas</button>` : ''}
+              ${q ? `<button type="button" data-c-reset="search" class="min-h-10 px-3.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-bold">Limpiar búsqueda</button>` : ''}
+              <button type="button" data-c-reset="all" class="min-h-10 px-3.5 rounded-xl bg-neutral-950 text-white text-sm font-bold">Restablecer filtros</button>
+            </div>
+          </div>
+        `;
+        listEl.querySelectorAll('[data-c-reset]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const k = (b as HTMLElement).dataset.cReset;
+            if (k === 'mode') activeMode = 'ALL';
+            else if (k === 'band') { activeBand = 'ALL'; bandSelect.value = 'ALL'; }
+            else if (k === 'search') { query = ''; searchInput.value = ''; }
+            else { activeMode = 'ALL'; activeBand = 'ALL'; query = ''; bandSelect.value = 'ALL'; searchInput.value = ''; }
+            render();
+          });
+        });
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((r) => {
+        const rx = rxOf(r);
+        const tx = txOf(r);
+        const sh = shiftText(r);
+        const tone = toneText(r);
+        const ch = computeIaruChannel(r);
+        const modes = (r.modes || ['FM']).slice(0, 2);
+        const modeBadges = modes.map((m) => `<span class="rounded-md px-2 py-0.5 text-xs font-bold ${modeBadgeClass(m)}">${esc(m)}</span>`).join('');
+        const channelBadge = ch ? `<span class="rounded-md bg-sky-100 text-sky-950 px-2 py-0.5 text-xs font-bold font-mono">${esc(ch.label)}</span>` : '';
+        const qth = [r.city || r.locator, r.band || ''].filter(Boolean).join(' · ');
+
+        return `
+          <article class="bg-white rounded-2xl border border-neutral-200/90 shadow-sm p-4 space-y-2 hover:border-neutral-400 transition">
+            <a href="/repeater/?slug=${encodeURIComponent(r.slug)}" class="block space-y-1.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h2 class="text-lg font-black tracking-tight text-neutral-950">${esc(r.callsign)}</h2>
+                  ${channelBadge}
+                  ${modeBadges}
+                </div>
+                <span class="text-xl font-black font-mono tabular-nums text-neutral-950">${rx > 0 ? rx.toFixed(4) + ' MHz' : '—'}</span>
+              </div>
+              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-mono tabular-nums text-neutral-700">
+                ${tx ? `<span>TX ${tx.toFixed(4)}</span><span class="text-neutral-300">·</span>` : ''}
+                <span class="font-bold text-neutral-950">${esc(sh)}</span>
+                ${tone ? `<span class="text-neutral-300">·</span><span>Tono <strong>${esc(tone)}</strong></span>` : ''}
+              </div>
+            </a>
+            <div class="flex items-center justify-between gap-2 text-sm">
+              <a href="/repeater/?slug=${encodeURIComponent(r.slug)}" class="text-neutral-600 truncate hover:text-neutral-950">${esc(qth)}</a>
+              <button type="button" data-copy-id="${r.id}" class="c-copy-btn min-h-9 px-3 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-bold shrink-0">Copiar</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.c-copy-btn').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const item = allItems.find((x) => x.id === Number((b as HTMLElement).dataset.copyId));
+          if (!item) return;
+          try {
+            await navigator.clipboard.writeText(copyText(item));
+            b.textContent = '✓ Copiado';
+            setTimeout(() => { b.textContent = 'Copiar'; }, 1300);
+          } catch {}
+        });
+      });
+    }
+
+    async function load() {
+      if (navigator.onLine) {
+        try {
+          const resp = await fetch(`/api/v1/repeaters?country=${encodeURIComponent(cc)}&limit=1000`);
+          if (resp.ok) {
+            const data = await resp.json();
+            allItems = data.repeaters || [];
+            isOfflineSource = false;
+            offlineNoData = false;
+            render();
+            return;
+          }
+        } catch {}
+      }
+
+      const local = await getLocalRepeaters().catch(() => []);
+      allItems = local
+        .filter((r) => (r.country_code || '').toUpperCase() === cc)
+        .sort((a, b) => (a.callsign || '').localeCompare(b.callsign || '') || rxOf(a) - rxOf(b));
+      isOfflineSource = true;
+      offlineNoData = allItems.length === 0;
+      render();
+    }
+
+    searchInput.addEventListener('input', () => { query = searchInput.value; render(); });
+    bandSelect.addEventListener('change', () => { activeBand = bandSelect.value || 'ALL'; render(); });
+    document.querySelectorAll('.c-mode-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        activeMode = (chip as HTMLElement).dataset.cMode || 'ALL';
+        render();
+      });
+    });
+
+    load();
+  </script>
+</BaseLayout>

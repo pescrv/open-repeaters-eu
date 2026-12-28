@@ -48,25 +48,29 @@ const {
       <slot />
     </main>
 
+    <script>
+      import { getAllMeta, syncStaleBundles } from '../lib/offlineDb';
+
+      async function refreshOfflineIndicator() {
+        try {
+          const meta = await getAllMeta();
+          const dot = document.getElementById('offline-dot');
+          if (dot) dot.classList.toggle('hidden', meta.length === 0);
+        } catch {}
+      }
+
+      refreshOfflineIndicator();
+      if (navigator.onLine) {
+        syncStaleBundles().then(() => refreshOfflineIndicator()).catch(() => {});
+      }
+      window.addEventListener('online', () => {
+        syncStaleBundles().then(() => refreshOfflineIndicator()).catch(() => {});
+      });
+    </script>
     <script is:inline>
-      try {
-        const req = indexedDB.open('open-repeaters-eu-db', 1);
-        req.onsuccess = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains('meta')) return;
-          const tx = db.transaction('meta', 'readonly');
-          const c = tx.objectStore('meta').count();
-          c.onsuccess = () => {
-            if (c.result > 0) {
-              const dot = document.getElementById('offline-dot');
-              if (dot) dot.classList.remove('hidden');
-            }
-          };
-        };
-      } catch {}
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
+          navigator.serviceWorker.register('/sw.js').then((reg) => reg.update().catch(() => {})).catch(() => {});
         });
       }
     </script>

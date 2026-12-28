@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import hmac
 import json
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,11 +25,105 @@ from api.schemas import (
     CommunityReportCreate,
     OverrideUpsertPayload,
 )
+from api.services.channels import compute_channel_for_row, parse_channel_query
 from api.services.chirp import DEFAULT_TX_POWER_W, is_exportable, render_chirp_csv
 from api.services.geo import bearing_deg, bounding_box, haversine_km
+from api.services.geocode import ForwardGeocoder
 from api.services.ratelimit import SlidingWindowRateLimiter
 
 ALLOWED_SCOPES = frozenset({"es", "pt", "fr", "eu"})
+_CANONICAL_MODES: dict[str, str] = {
+    "fm": "FM",
+    "dmr": "DMR",
+    "d-star": "D-STAR",
+    "dstar": "D-STAR",
+    "c4fm": "C4FM",
+    "ysf": "C4FM",
+    "echolink": "EchoLink",
+}
+_FREQ_QUERY_RE = re.compile(r"^\s*(\d{2,4}(?:[.,]\d{1,4})?)\s*(?:mhz)?\s*$", re.IGNORECASE)
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+def _normalize_mode_param(mode: str | None) -> str | None:
+    if not mode or not mode.strip():
+        return None
+    clean = mode.strip()
+    return _CANONICAL_MODES.get(clean.lower(), clean)
+
+
+def _normalize_band_param(band: str | None) -> str | None:
+    if not band or not band.strip():
+        return None
+    return band.strip().lower()
+
+
+def _build_search_clause(raw_q: str | None, alias: str = "r") -> tuple[str, list[Any]] | None:
+    """Construye filtro SQL seguro para búsqueda por texto, canal IARU (R0/RV48/RU692/R70) o frecuencia."""
+    if not raw_q or not raw_q.strip():
+        return None
+    q = raw_q.strip()
+
+    # 1. Búsqueda por canal IARU R1 (R0, R0X, RV48, RU692, R70..R101)
+    ch_match = parse_channel_query(q)
+    if ch_match is not None:
+        target_rx, target_off = ch_match
+        return (
+            f"(ABS({alias}.rx_freq_mhz - ?) <= 0.0005 AND {alias}.duplex = '-' "
+            f"AND ABS(COALESCE({alias}.offset_mhz, 0.0) - ?) <= 0.002 "
+            f"AND UPPER(COALESCE({alias}.echolink_type, '')) != 'L')",
+            [target_rx, target_off],
+        )
+
+    # 2. Búsqueda por frecuencia (ej. '145.750', '438.65', '438,225')
+    fm = _FREQ_QUERY_RE.match(q)
+    if fm:
+        num_str = fm.group(1).replace(",", ".")
+        try:
+            freq = float(num_str)
+        except ValueError:
+            freq = 0.0
+        if 25.0 <= freq <= 1300.0:
+            dec = len(num_str.split(".")[1]) if "." in num_str else 0
+            tol = {0: 0.5, 1: 0.06, 2: 0.006}.get(dec, 0.0006)
+            return (f"ABS({alias}.rx_freq_mhz - ?) <= ?", [freq, tol])
+
+    # 3. Texto libre seguro para FTS5 (sin errores 500 por guiones, barras ni operadores)
+    tokens = _TOKEN_RE.findall(q)
+    if not tokens:
+        return None
+
+    # Comprobar si algún token en una búsqueda compuesta es un canal (ej. "R0 Madrid")
+    channel_clauses: list[str] = []
+    channel_params: list[Any] = []
+    text_tokens: list[str] = []
+    for tok in tokens:
+        parsed = parse_channel_query(tok) if len(tokens) > 1 else None
+        if parsed is not None:
+            channel_clauses.append(
+                f"(ABS({alias}.rx_freq_mhz - ?) <= 0.0005 AND {alias}.duplex = '-' "
+                f"AND ABS(COALESCE({alias}.offset_mhz, 0.0) - ?) <= 0.002 "
+                f"AND UPPER(COALESCE({alias}.echolink_type, '')) != 'L')"
+            )
+            channel_params.extend([parsed[0], parsed[1]])
+        else:
+            text_tokens.append(tok)
+
+    if channel_clauses and text_tokens:
+        fts_query = " ".join(f'"{t}"*' for t in text_tokens)
+        return (
+            f"({' AND '.join(channel_clauses)} AND {alias}.id IN (SELECT rowid FROM repeaters_fts WHERE repeaters_fts MATCH ?))",
+            channel_params + [fts_query],
+        )
+
+    fts_query = " ".join(f'"{t}"*' for t in tokens)
+    like_pat = f"%{q.lower()}%"
+    return (
+        f"({alias}.id IN (SELECT rowid FROM repeaters_fts WHERE repeaters_fts MATCH ?) "
+        f"OR LOWER({alias}.callsign) LIKE ? "
+        f"OR LOWER({alias}.modes_json) LIKE ?)",
+        [fts_query, like_pat, like_pat],
+    )
 
 
 def _utc_now() -> str:
@@ -46,12 +141,17 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
     d = dict(row)
     d["modes"] = json.loads(d.pop("modes_json", "[]") or "[]")
     d["sources"] = json.loads(d.pop("sources_json", "[]") or "[]")
+    ch = compute_channel_for_row(d)
+    d["channel"] = ch.label if ch else None
+    d["channel_code"] = ch.code if ch else None
+    d["channel_legacy"] = ch.legacy if ch else None
     return d
 
 
 def create_app(config: ApiConfig | None = None) -> FastAPI:
     cfg = config or ApiConfig()
     limiter = SlidingWindowRateLimiter()
+    geocoder = ForwardGeocoder(cfg.raw_cache_dir)
 
     app = FastAPI(
         title="CQ Repeaters API",
@@ -60,6 +160,7 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
     )
     app.state.config = cfg
     app.state.limiter = limiter
+    app.state.geocoder = geocoder
 
     app.add_middleware(GZipMiddleware, minimum_size=1000)
     if cfg.cors_origins:
@@ -209,6 +310,21 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
             },
         )
 
+    @app.get("/api/v1/geocode")
+    def geocode(
+        request: Request,
+        q: str = Query(..., min_length=1, max_length=120),
+        country: str | None = Query(default=None, min_length=2, max_length=2),
+        limit: int = Query(default=8, ge=1, le=20),
+        conn: sqlite3.Connection = Depends(db_dep),
+    ) -> dict[str, Any]:
+        _check_read_limit(request)
+        try:
+            results = geocoder.search(q, conn=conn, country=country, limit=limit)
+            return {"query": q.strip(), "count": len(results), "results": results}
+        finally:
+            conn.close()
+
     @app.get("/api/v1/repeaters/nearby")
     def nearby_repeaters(
         request: Request,
@@ -217,6 +333,8 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
         radius_km: float = Query(default=80.0, gt=0.0, le=500.0),
         mode: str | None = Query(default=None),
         band: str | None = Query(default=None),
+        country: str | None = Query(default=None, min_length=2, max_length=2),
+        q: str | None = Query(default=None, max_length=80),
         exclude_hotspots: bool = Query(default=False),
         limit: int = Query(default=100, ge=1, le=500),
         conn: sqlite3.Connection = Depends(db_dep),
@@ -224,22 +342,36 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
         _check_read_limit(request)
         try:
             lat_min, lat_max, lon_min, lon_max = bounding_box(lat, lon, radius_km)
-            sql = """
-                SELECT * FROM repeaters
-                WHERE is_active = 1
-                  AND lat BETWEEN ? AND ?
-                  AND lon BETWEEN ? AND ?
-            """
+            where = [
+                "r.is_active = 1",
+                "r.lat BETWEEN ? AND ?",
+                "r.lon BETWEEN ? AND ?",
+            ]
             params: list[Any] = [lat_min, lat_max, lon_min, lon_max]
-            if band:
-                sql += " AND band = ?"
-                params.append(band.strip())
-            if mode:
-                sql += " AND modes_json LIKE ?"
-                params.append(f'%"{mode.strip()}"%')
+            norm_band = _normalize_band_param(band)
+            norm_mode = _normalize_mode_param(mode)
+            if country:
+                where.append("r.country_code = ?")
+                params.append(country.strip().upper())
+            if norm_band:
+                where.append("r.band = ?")
+                params.append(norm_band)
+            if norm_mode:
+                where.append("r.modes_json LIKE ?")
+                params.append(f'%"{norm_mode}"%')
             if exclude_hotspots:
-                sql += " AND NOT (primary_source = 'brandmeister' AND (coalesce(power_watts, 99) <= 2.0 OR lower(coalesce(notes, '')) LIKE '%mmdvm%'))"
+                # Coherente con dedup.py: los hotspots personales ya tienen is_active=0;
+                # aquí nunca se ocultan repetidores ED de baja potencia ni repetidores MMDVM de >2 W.
+                where.append(
+                    "NOT (r.primary_source = 'brandmeister' AND COALESCE(r.power_watts, 99) <= 2.0 "
+                    "AND UPPER(COALESCE(r.base_callsign, r.callsign)) NOT LIKE 'ED%')"
+                )
+            search_filter = _build_search_clause(q, alias="r")
+            if search_filter is not None:
+                where.append(search_filter[0])
+                params.extend(search_filter[1])
 
+            sql = f"SELECT r.* FROM repeaters r WHERE {' AND '.join(where)}"
             rows = conn.execute(sql, params).fetchall()
             results: list[dict[str, Any]] = []
             for row in rows:
@@ -269,7 +401,7 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
         mode: str | None = Query(default=None),
         band: str | None = Query(default=None),
         q: str | None = Query(default=None, max_length=80),
-        limit: int = Query(default=50, ge=1, le=500),
+        limit: int = Query(default=50, ge=1, le=1000),
         offset: int = Query(default=0, ge=0),
         conn: sqlite3.Connection = Depends(db_dep),
     ) -> dict[str, Any]:
@@ -277,29 +409,31 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
         try:
             where = ["r.is_active = 1"]
             params: list[Any] = []
-            join = ""
-            if q and q.strip():
-                join = "JOIN repeaters_fts f ON f.rowid = r.id"
-                where.append("repeaters_fts MATCH ?")
-                safe_q = " ".join(tok for tok in q.replace('"', " ").split() if tok) + "*"
-                params.append(safe_q)
+            search_filter = _build_search_clause(q, alias="r")
+            if search_filter is not None:
+                where.append(search_filter[0])
+                params.extend(search_filter[1])
             if country:
                 where.append("r.country_code = ?")
-                params.append(country.upper())
-            if band:
+                params.append(country.strip().upper())
+            norm_band = _normalize_band_param(band)
+            if norm_band:
                 where.append("r.band = ?")
-                params.append(band.strip())
-            if mode:
+                params.append(norm_band)
+            norm_mode = _normalize_mode_param(mode)
+            if norm_mode:
                 where.append("r.modes_json LIKE ?")
-                params.append(f'%"{mode.strip()}"%')
+                params.append(f'%"{norm_mode}"%')
 
             where_sql = " AND ".join(where)
+            total = conn.execute(f"SELECT COUNT(*) FROM repeaters r WHERE {where_sql}", params).fetchone()[0]
             rows = conn.execute(
-                f"SELECT r.* FROM repeaters r {join} WHERE {where_sql} ORDER BY r.callsign LIMIT ? OFFSET ?",
+                f"SELECT r.* FROM repeaters r WHERE {where_sql} ORDER BY r.callsign, r.rx_freq_mhz LIMIT ? OFFSET ?",
                 params + [limit, offset],
             ).fetchall()
             return {
                 "count": len(rows),
+                "total": total,
                 "limit": limit,
                 "offset": offset,
                 "repeaters": [_row_to_dict(r) for r in rows],

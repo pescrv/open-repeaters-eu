@@ -2,6 +2,7 @@ export interface RepeaterItem {
   id: number;
   slug: string;
   callsign: string;
+  base_callsign?: string | null;
   country_code: string;
   region?: string | null;
   city?: string | null;
@@ -29,6 +30,9 @@ export interface RepeaterItem {
   primary_source: string;
   last_seen_at?: string | null;
   updated_at?: string | null;
+  channel?: string | null;
+  channel_code?: string | null;
+  channel_legacy?: string | null;
 }
 
 export interface BundleMeta {
@@ -47,9 +51,10 @@ export interface QueuedReport {
   created_at: string;
 }
 
-// Nombre anterior al cambio a CQ Repeaters: renombrarlo borraría los datos offline ya descargados
+// Nombre anterior al cambio a CQ Repeaters: renombrarlo borraría los datos offline ya descargados.
+// Versión 2: garantiza la creación de object stores incluso si una carga previa creó v1 vacía.
 const DB_NAME = 'open-repeaters-eu-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function openIDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -92,6 +97,24 @@ export async function getAllMeta(): Promise<BundleMeta[]> {
   });
 }
 
+const CURRENT_SOURCES = new Set(['ure', 'radioid', 'ea5yc', 'ctcaib', 'ea5urr', 'brandmeister']);
+
+function isLegacyHiddenEntry(r: RepeaterItem): boolean {
+  // Coherente con pipeline/src/pipeline/dedup.py si un bundle antiguo de IndexedDB aún no se ha sincronizado
+  const sources = Array.isArray(r.sources) ? r.sources : [r.primary_source || ''];
+  if (r.status === 'unverified' && !sources.some((s) => CURRENT_SOURCES.has(s))) return true;
+  if (sources.length === 1 && sources[0] === 'brandmeister') {
+    const call = String(r.base_callsign || r.callsign || '').toUpperCase();
+    const dmrId = r.dmr_id != null ? Number(r.dmr_id) : null;
+    const off = Math.abs(Number(r.offset ?? 0));
+    const power = r.power_w != null ? Number(r.power_w) : null;
+    if ((dmrId !== null && dmrId > 999_999) || off < 0.001 || (power !== null && power <= 2.0 && !call.startsWith('ED'))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export async function getLocalRepeaters(): Promise<RepeaterItem[]> {
   const db = await openIDB();
   return new Promise((resolve, reject) => {
@@ -103,7 +126,7 @@ export async function getLocalRepeaters(): Promise<RepeaterItem[]> {
       const out: RepeaterItem[] = [];
       for (const b of all) {
         for (const r of b.repeaters || []) {
-          if (!seen.has(r.id)) {
+          if (!seen.has(r.id) && !isLegacyHiddenEntry(r)) {
             seen.add(r.id);
             out.push(r);
           }
@@ -124,6 +147,61 @@ export async function deleteBundle(scope: string): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+}
+
+let inflightSync: Promise<string[]> | null = null;
+
+/**
+ * Comprueba si los bundles guardados en IndexedDB están desactualizados respecto al manifest
+ * (p.ej. tras ocultar hotspots/entradas sin verificar) y los actualiza silenciosamente.
+ */
+export async function syncStaleBundles(): Promise<string[]> {
+  if (!navigator.onLine) return [];
+  if (inflightSync) return inflightSync;
+
+  inflightSync = (async () => {
+    const updated: string[] = [];
+    try {
+      const localMeta = await getAllMeta();
+      if (!localMeta.length) return [];
+
+      const mResp = await fetch('/api/v1/manifest', { cache: 'no-cache' });
+      if (!mResp.ok) return [];
+      const manifest = (await mResp.json()).bundles || {};
+
+      for (const local of localMeta) {
+        const remote = manifest[local.scope];
+        if (!remote) continue;
+        if (remote.sha256 && remote.sha256 === local.sha256 && local.count === remote.count) {
+          continue;
+        }
+        const bResp = await fetch(`/api/v1/bundles/${encodeURIComponent(local.scope)}.json`, { cache: 'no-cache' });
+        if (!bResp.ok) continue;
+        const data = await bResp.json();
+        await saveBundle(
+          local.scope,
+          {
+            scope: local.scope,
+            count: data.count || (data.repeaters || []).length,
+            size_bytes: remote.size_bytes || 0,
+            gzip_bytes: remote.gzip_bytes || 0,
+            sha256: remote.sha256 || String(Date.now()),
+            generated_at: data.generated_at || new Date().toISOString(),
+            downloaded_at: new Date().toISOString(),
+          },
+          data.repeaters || [],
+        );
+        updated.push(local.scope);
+      }
+    } catch {
+      // Silencioso si falla la red
+    } finally {
+      inflightSync = null;
+    }
+    return updated;
+  })();
+
+  return inflightSync;
 }
 
 export async function enqueueReport(payload: Record<string, unknown>): Promise<void> {

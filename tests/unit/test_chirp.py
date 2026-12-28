@@ -73,3 +73,15 @@ def test_inactive_and_digital_only_are_skipped():
 def test_split_offset_carries_tx_frequency():
     out = _render(_row(duplex="split", tx_freq_mhz=51.0, offset_mhz=-94.6))[0]
     assert out["Offset"] == "51.000000"
+
+
+def test_iaru_channel_is_included_in_comment_when_standard():
+    out = _render(_row(ctcss_tx=88.5, rx_freq_mhz=145.600, offset_mhz=-0.6, duplex="-"))[0]
+    assert out["Name"] == "ED4TST"
+    assert "R0 · RV48" in out["Comment"]
+    assert len(out["Comment"]) <= 80
+
+    # Símplex o offset no estándar no deben llevar canal
+    non_std = _render(_row(ctcss_tx=88.5, rx_freq_mhz=145.600, offset_mhz=0.6, duplex="+"))[0]
+    assert "RV48" not in non_std["Comment"]
+    assert "R0" not in non_std["Comment"]
