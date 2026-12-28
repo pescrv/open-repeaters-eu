@@ -99,6 +99,13 @@ import 'leaflet/dist/leaflet.css';
         return;
       }
 
+      const SOURCE_LABELS: Record<string, string> = {
+        hearham: 'HearHam', brandmeister: 'BrandMeister', echolink: 'EchoLink', ure: 'URE', radioid: 'RadioID',
+        ea5yc: 'EA5YC', ea1kn: 'EA1KN', ea4t: 'EA4T', ea5pg: 'EA5PG', ea4ffi: 'EA4FFI (2023)',
+        ea7eer: 'EA7EER (antiguo)', ure_pdf_2019: 'URE, PDF 2019',
+        ea4gax: 'EA4GAX (2012-2015)', ea1aoc: 'EA1AOC', ctcaib: 'URE Baleares', ea5urr: 'URE San Vicente del Raspeig', ea3fhp: 'EA3FHP',
+      };
+
       const rx = Number(r.rx_freq_mhz ?? r.rx ?? 0);
       const txRaw = r.tx_freq_mhz ?? r.tx;
       const tx = txRaw != null && Number(txRaw) > 0 ? Number(txRaw) : null;
@@ -130,8 +137,8 @@ import 'leaflet/dist/leaflet.css';
         ['Lugar', place || '—'],
         ['Locator', r.locator || '—'],
         ['Coordenadas', `${lat.toFixed(5)}, ${lon.toFixed(5)}`],
-        ['Estado', r.status === 'active' ? 'Activo' : 'Inactivo'],
-        ['Fuentes', sources.filter(Boolean).join(', ')],
+        ['Estado', r.status === 'active' ? 'Activo' : r.status === 'unverified' ? 'Sin verificar' : 'Inactivo'],
+        ['Fuentes', sources.filter(Boolean).map((s) => SOURCE_LABELS[s] ?? s).join(', ')],
       ];
       if (r.dmr_id) rows.push(['DMR ID', String(r.dmr_id)]);
       if (r.dmr_cc != null) rows.push(['Color Code', String(r.dmr_cc)]);

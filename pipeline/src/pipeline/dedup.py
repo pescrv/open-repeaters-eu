@@ -14,12 +14,20 @@ _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 # Prioridad de fuentes para campos generales
 SOURCE_PRIORITY: dict[str, int] = {
+    "ure": -1,
     "hearham": 0,
     "brandmeister": 1,
     "echolink": 2,
     "anfr": 3,
     "oevsv": 4,
 }
+
+# Listados importados (ver connectors/listings.py) y, de ellos, los que se mantienen al día
+LISTING_NAMES: frozenset[str] = frozenset({
+    "ure", "radioid", "ea5yc", "ctcaib", "ea5urr",
+    "ea1kn", "ea4t", "ea5pg", "ea4ffi", "ea7eer", "ure_pdf_2019", "ea4gax", "ea1aoc", "ea3fhp",
+})
+CURRENT_SOURCES: frozenset[str] = frozenset({"ure", "radioid", "ea5yc", "ctcaib", "ea5urr", "brandmeister"})
 
 # Campos permitidos en la tabla overrides (whitelist estricta)
 OVERRIDABLE_FIELDS: frozenset[str] = frozenset({
@@ -119,10 +127,10 @@ def merge_records(dedup_key: str, records: list[NormalizedRecord]) -> dict[str, 
     primary_mode = pick_primary_mode(modes)
 
     # Prioridades específicas por campo
-    fm_prio = ["hearham", "brandmeister", "echolink", "anfr", "oevsv"]
+    fm_prio = ["ure", "hearham", "brandmeister", "echolink", "anfr", "oevsv"]
     dmr_prio = ["brandmeister", "hearham", "anfr", "oevsv"]
     el_prio = ["echolink", "hearham"]
-    geo_prio = ["hearham", "brandmeister", "anfr", "oevsv", "echolink"]
+    geo_prio = ["ure", "hearham", "brandmeister", "anfr", "oevsv", "echolink"]
 
     lat = _pick_first_by_priority(ordered, "lat", geo_prio) or primary.lat
     lon = _pick_first_by_priority(ordered, "lon", geo_prio) or primary.lon
@@ -167,11 +175,29 @@ def merge_records(dedup_key: str, records: list[NormalizedRecord]) -> dict[str, 
 
     # Estado: activo si al menos una fuente lo reporta activo
     statuses = [r.status for r in ordered]
-    status = "active" if "active" in statuses else (statuses[0] if statuses else "active")
+    status = next((s for s in ("active", "inactive") if s in statuses), statuses[0] if statuses else "active")
 
     # Última vez visto: máximo timestamp ISO
     last_seens = [r.last_seen_at for r in ordered if r.last_seen_at]
     last_seen_at = max(last_seens) if last_seens else None
+
+    # Por confirmar: solo listados antiguos o secundarios y nadie lo declara activo.
+    # Se conserva en la base, pero no sale en la app, los bundles ni CHIRP.
+    pending = (
+        bool(LISTING_NAMES.intersection(sources))
+        and not CURRENT_SOURCES.intersection(sources)
+        and status != "active"
+    )
+    if pending:
+        status = "unverified"
+
+    # Hotspots personales: solo BrandMeister y con ID de usuario (7+ cifras), símplex o 2 W o menos.
+    # Pueden estar en domicilios, así que no se publican.
+    hotspot = sources == ["brandmeister"] and (
+        (dmr_id is not None and int(dmr_id) > 999_999)
+        or abs(float(offset_mhz)) < 0.001
+        or (power_watts is not None and float(power_watts) <= 2.0)
+    )
 
     callsign = primary.callsign
     base_callsign = primary.base_callsign
@@ -212,7 +238,7 @@ def merge_records(dedup_key: str, records: list[NormalizedRecord]) -> dict[str, 
         "sources_json": json.dumps(sources, ensure_ascii=False, separators=(",", ":")),
         "primary_source": sources[0],
         "last_seen_at": last_seen_at,
-        "is_active": 1,
+        "is_active": 0 if pending or hotspot else 1,
     }
 
 

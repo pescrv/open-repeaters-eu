@@ -31,7 +31,15 @@ Sin suscripciones, sin bases de datos en la nube y sin scraping de fuentes priva
 | **ANFR Open Data (FR)** | `https://data.anfr.fr/` | Deshabilitado (stub) | La API clásica Explore v2.1 devolvió HTTP 404 en la inspección. |
 | **ÖVSV (AT)** | `https://repeater.oevsv.at/en/list` | Deshabilitado (stub) | SPA Angular sin API REST/CSV pública documentada. |
 
-> **Propiedad intelectual:** Prohibido hacer scraping o ingestar RepeaterBook, EA3RCQ, URE, REP o listados privados sin permiso escrito. Las correcciones comunitarias viven en la tabla `overrides` (licencia `CC-BY-4.0`) y **nunca** son sobrescritas por el ETL.
+### Listados españoles (importación puntual del 2026-12-28)
+
+Los repetidores que solo salen en listados antiguos o secundarios, sin ninguna fuente que los declare activos, quedan **por confirmar** (`status='unverified'`, `is_active=0`): están en la base pero no en la app.
+
+Los **hotspots personales** (solo en BrandMeister y con ID de 7 o más cifras, símplex o 2 W o menos) tampoco se publican.
+
+`pipeline/connectors/listings.py` lee `data/imports/<fuente>.csv` (URE, RadioID, EA5YC, EA1KN, EA4T, EA5PG, EA4FFI, EA7EER, el PDF de URE de 2019, EA4GAX, EA1AOC, URE Baleares, URE San Vicente y EA3FHP; este último es CC BY 4.0). Ninguno publica una licencia de reutilización; si un titular pide la retirada, borra su CSV, ejecuta `DELETE FROM source_records WHERE source_name = '<fuente>'` y relanza el ETL.
+
+> **Propiedad intelectual:** Prohibido ingestar RepeaterBook o URCAT (radioaficionats.cat) sin permiso escrito: sus condiciones lo exigen. Tampoco EA3RCQ, REP ni listados privados. Las correcciones comunitarias viven en la tabla `overrides` (licencia `CC-BY-4.0`) y **nunca** son sobrescritas por el ETL.
 
 ---
 

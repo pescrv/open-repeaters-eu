@@ -18,6 +18,7 @@ from pipeline.connectors.base import BaseConnector, NormalizedRecord
 from pipeline.connectors.brandmeister import BrandMeisterConnector
 from pipeline.connectors.echolink import EchoLinkConnector
 from pipeline.connectors.hearham import HearHamConnector
+from pipeline.connectors.listings import LISTING_SOURCES, ListingConnector
 from pipeline.connectors.oevsv_stub import OevsvConnector
 from pipeline.db import ensure_migrated, open_db
 from pipeline.dedup import OVERRIDABLE_FIELDS, make_dedup_key, merge_records
@@ -37,6 +38,12 @@ def build_connectors(cfg: PipelineConfig) -> list[BaseConnector]:
         HearHamConnector(**kwargs),
         BrandMeisterConnector(**kwargs),
         EchoLinkConnector(**kwargs),
+    ]
+    imports_dir = cfg.raw_cache_dir.parent / "imports"
+    connectors += [
+        ListingConnector(name, imports_dir, **kwargs)
+        for name in LISTING_SOURCES
+        if (imports_dir / f"{name}.csv").is_file()
     ]
     if cfg.enable_anfr:
         connectors.append(AnfrConnector(**kwargs))

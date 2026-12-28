@@ -291,3 +291,19 @@ def test_brandmeister_rejects_beijing_and_placeholders(tmp_path: Path):
     assert recs[0].callsign == "ED5ZAG"
     assert recs[0].country_code == "ES"
     assert recs[0].city == "Benidorm"
+
+
+def test_merge_hides_personal_hotspots():
+    from pipeline.connectors.base import NormalizedRecord
+    from pipeline.dedup import merge_records
+
+    def rec(**kw):
+        base = dict(source_name="brandmeister", external_id="1", callsign="EA1AAA", base_callsign="EA1AAA",
+                    country_code="ES", lat=40.0, lon=-3.0, locator="IN80AA", band="70cm",
+                    rx_freq_mhz=438.2, tx_freq_mhz=430.6, offset_mhz=-7.6, modes=["DMR"])
+        return NormalizedRecord(**{**base, **kw})
+
+    assert merge_records("k", [rec(dmr_id=214006, power_watts=15.0)])["is_active"] == 1
+    assert merge_records("k", [rec(dmr_id=214123401)])["is_active"] == 0
+    assert merge_records("k", [rec(dmr_id=214006, offset_mhz=0.0, tx_freq_mhz=438.2)])["is_active"] == 0
+    assert merge_records("k", [rec(dmr_id=214006, power_watts=1.0)])["is_active"] == 0

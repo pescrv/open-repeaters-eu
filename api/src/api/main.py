@@ -319,7 +319,7 @@ def create_app(config: ApiConfig | None = None) -> FastAPI:
                 row = conn.execute("SELECT * FROM repeaters WHERE id = ?", (int(id_or_slug),)).fetchone()
             else:
                 row = conn.execute("SELECT * FROM repeaters WHERE slug = ?", (id_or_slug,)).fetchone()
-            if not row:
+            if not row or not row["is_active"]:
                 raise HTTPException(status_code=404, detail="Repeater not found")
             data = _row_to_dict(row)
             overrides = [
