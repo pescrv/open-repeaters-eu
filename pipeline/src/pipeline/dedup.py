@@ -196,7 +196,8 @@ def merge_records(dedup_key: str, records: list[NormalizedRecord]) -> dict[str, 
     hotspot = sources == ["brandmeister"] and (
         (dmr_id is not None and int(dmr_id) > 999_999)
         or abs(float(offset_mhz)) < 0.001
-        or (power_watts is not None and float(power_watts) <= 2.0)
+        # ED = licencia de estación desatendida en España: poca potencia no la convierte en hotspot
+        or (power_watts is not None and float(power_watts) <= 2.0 and not records[0].base_callsign.startswith("ED"))
     )
 
     callsign = primary.callsign
