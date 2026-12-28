@@ -191,6 +191,9 @@ def merge_records(dedup_key: str, records: list[NormalizedRecord]) -> dict[str, 
     if pending:
         status = "unverified"
 
+    # Solo repetidores: fuera símplex y enlaces -L (suelen ser estaciones particulares en domicilios).
+    node = abs(float(offset_mhz)) < 0.001 or echolink_type == "L"
+
     # Hotspots personales: solo BrandMeister y con ID de usuario (7+ cifras), símplex o 2 W o menos.
     # Pueden estar en domicilios, así que no se publican.
     hotspot = sources == ["brandmeister"] and (
@@ -239,7 +242,7 @@ def merge_records(dedup_key: str, records: list[NormalizedRecord]) -> dict[str, 
         "sources_json": json.dumps(sources, ensure_ascii=False, separators=(",", ":")),
         "primary_source": sources[0],
         "last_seen_at": last_seen_at,
-        "is_active": 0 if pending or hotspot else 1,
+        "is_active": 0 if pending or hotspot or node else 1,
     }
 
 

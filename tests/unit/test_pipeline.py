@@ -307,3 +307,18 @@ def test_merge_hides_personal_hotspots():
     assert merge_records("k", [rec(dmr_id=214123401)])["is_active"] == 0
     assert merge_records("k", [rec(dmr_id=214006, offset_mhz=0.0, tx_freq_mhz=438.2)])["is_active"] == 0
     assert merge_records("k", [rec(dmr_id=214006, power_watts=1.0)])["is_active"] == 0
+
+
+def test_merge_hides_simplex_and_links():
+    from pipeline.connectors.base import NormalizedRecord
+    from pipeline.dedup import merge_records
+
+    def rec(**kw):
+        base = dict(source_name="hearham", external_id="1", callsign="EA1AAA", base_callsign="EA1AAA",
+                    country_code="ES", lat=40.0, lon=-3.0, locator="IN80AA", band="2m",
+                    rx_freq_mhz=145.6, tx_freq_mhz=145.0, offset_mhz=-0.6, modes=["FM"])
+        return NormalizedRecord(**{**base, **kw})
+
+    assert merge_records("k", [rec()])["is_active"] == 1
+    assert merge_records("k", [rec(offset_mhz=0.0, tx_freq_mhz=145.6)])["is_active"] == 0
+    assert merge_records("k", [rec(echolink_type="L")])["is_active"] == 0

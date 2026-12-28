@@ -268,9 +268,8 @@ def test_search_filters_channels_special_chars_and_geocode(tmp_path: Path):
         assert [r["callsign"] for r in res["repeaters"]] == ["ED5ZAB-R"]
         assert res["repeaters"][0]["channel"] == "R70 · RU692"
 
-    # El símplex en 145.600 no debe recibir canal
-    simplex = client.get("/api/v1/repeaters?q=EA4SMP").json()["repeaters"][0]
-    assert simplex["channel"] is None
+    # Los registros en símplex no se publican
+    assert client.get("/api/v1/repeaters?q=EA4SMP").json()["repeaters"] == []
 
     # Geocodificación: coordenadas, locator Maidenhead y ciudad en BD
     g_coords = client.get("/api/v1/geocode?q=40.4168,-3.7038").json()
