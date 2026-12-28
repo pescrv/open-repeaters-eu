@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Privacidad y contacto — CQ Repeaters">
+  <article class="bg-white rounded-2xl border border-neutral-200 p-5 space-y-4 text-sm leading-relaxed text-neutral-800">
+    <h1 class="text-xl font-black text-neutral-950">Privacidad y contacto</h1>
+    <p>No usamos analítica, publicidad ni cookies de seguimiento. No hay cuentas.</p>
+    <p><strong>En tu dispositivo:</strong> los paquetes offline y los reportes pendientes se guardan en el propio navegador. Tu ubicación se usa para buscar repetidores cercanos; con conexión, las coordenadas viajan al servidor en esa consulta.</p>
+    <p><strong>En el servidor:</strong> si envías un reporte, se guardan su texto, el indicativo que escribas y un resumen cifrado (hash) de tu IP para frenar abusos. El servidor web puede registrar peticiones técnicas.</p>
+    <p><strong>Terceros:</strong> el mapa se descarga de OpenStreetMap, que recibe tu IP al pedirlo.</p>
+    <p><strong>Datos de repetidores:</strong> si eres responsable de uno y quieres corregirlo o retirarlo, <a class="underline font-bold" href="https://github.com/pescrv/open-repeaters-eu/issues" rel="noopener">abre una incidencia</a> (no incluyas datos personales). Pueden contener errores: compruébalos antes de depender de ellos. Las fuentes están en <a class="underline" href="/sources/">Info</a>.</p>
+  </article>
+</BaseLayout>

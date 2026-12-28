@@ -1,0 +1,1143 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import 'leaflet/dist/leaflet.css';
+---
+
+<BaseLayout title="CQ Repeaters — Repetidores cerca de mí">
+  <section id="app-section" class="flex-1 flex flex-col gap-2.5 min-h-0">
+    <!-- Aviso offline discreto y claro -->
+    <div id="net-badge" role="status" class="hidden rounded-xl bg-amber-100 text-amber-950 px-4 py-2.5 text-sm font-semibold">
+      Modo sin conexión · Base de datos local activa
+    </div>
+
+    <!-- Fila 1: Acción GPS + Selector segmentado Lista/Mapa -->
+    <div class="flex items-center gap-2">
+      <button
+        id="btn-gps"
+        type="button"
+        class="flex-1 min-h-12 px-4 rounded-xl bg-neutral-950 text-white text-base font-bold flex items-center justify-center gap-2 active:scale-[0.99] transition"
+      >
+        <span>📍</span>
+        <span>Cerca de mí</span>
+      </button>
+
+      <div role="tablist" class="bg-neutral-200/80 p-1 rounded-xl flex items-center shrink-0 min-h-12">
+        <button id="view-list-btn" role="tab" aria-selected="true" type="button" class="h-10 px-3.5 rounded-lg bg-white text-neutral-950 text-sm font-bold shadow-sm">
+          Lista
+        </button>
+        <button id="view-map-btn" role="tab" aria-selected="false" type="button" class="h-10 px-3.5 rounded-lg text-neutral-700 text-sm font-semibold">
+          Mapa
+        </button>
+      </div>
+    </div>
+
+    <!-- Fila 2: Ubicación manual (ciudad, locator Maidenhead o coordenadas) -->
+    <div class="relative">
+      <form id="location-form" class="flex items-center gap-2" autocomplete="off">
+        <div class="relative flex-1 min-w-0">
+          <input
+            id="location-input"
+            type="text"
+            inputmode="search"
+            aria-label="Ubicación manual"
+            placeholder="Ubicación manual: ciudad, locator (IN80DJ) o lat, lon…"
+            class="w-full min-h-11 pl-3.5 pr-9 rounded-xl bg-white border border-neutral-200 text-sm sm:text-base text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-950"
+          />
+          <button
+            id="btn-location-clear"
+            type="button"
+            title="Quitar ubicación"
+            aria-label="Quitar ubicación"
+            class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-950 font-bold text-sm"
+          >
+            ✕
+          </button>
+        </div>
+        <button
+          id="btn-location-apply"
+          type="submit"
+          class="min-h-11 px-3.5 rounded-xl bg-neutral-200/90 hover:bg-neutral-300 text-neutral-950 text-sm font-bold shrink-0"
+        >
+          Fijar
+        </button>
+      </form>
+      <div
+        id="location-suggestions"
+        role="listbox"
+        class="hidden absolute left-0 right-0 top-full mt-1 z-40 bg-white rounded-xl border border-neutral-200 shadow-lg divide-y divide-neutral-100 max-h-64 overflow-y-auto"
+      ></div>
+      <p id="location-feedback" class="hidden mt-1 px-1 text-xs font-semibold text-amber-800"></p>
+    </div>
+
+    <!-- Fila 3: Buscador + disparador Filtros -->
+    <div class="space-y-2">
+      <div class="flex items-center gap-2">
+        <input
+          id="search-input"
+          type="search"
+          aria-label="Buscar repetidores"
+          placeholder="Indicativo, canal (R0, RV48, R70), ciudad o MHz…"
+          class="flex-1 min-h-11 px-3.5 rounded-xl bg-white border border-neutral-200 text-sm sm:text-base text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-950"
+        />
+        <button
+          id="filters-toggle"
+          type="button"
+          aria-expanded="false"
+          class="min-h-11 px-3.5 rounded-xl bg-white border border-neutral-200 text-sm font-bold text-neutral-900 shrink-0 active:bg-neutral-100"
+        >
+          Filtros <span id="filters-summary" class="ml-0.5 text-neutral-500 font-semibold">· 80 km</span>
+        </button>
+      </div>
+
+      <!-- Panel desplegable de filtros (banda, país, radio, CHIRP) -->
+      <div id="filters-panel" class="hidden bg-white rounded-2xl border border-neutral-200 p-4 space-y-3 shadow-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label class="flex flex-col gap-1 text-xs font-semibold text-neutral-600">
+            Banda
+            <select id="band-select" class="min-h-10 px-3 rounded-xl bg-neutral-100 text-neutral-950 text-sm font-bold">
+              <option value="ALL">Todas las bandas</option>
+              <option value="2m">2m (144 MHz)</option>
+              <option value="70cm">70cm (430 MHz)</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-1 text-xs font-semibold text-neutral-600">
+            País
+            <select id="country-select" class="min-h-10 px-3 rounded-xl bg-neutral-100 text-neutral-950 text-sm font-bold">
+              <option value="ALL">Todos los países</option>
+              <option value="ES">España (ES)</option>
+              <option value="PT">Portugal (PT)</option>
+              <option value="FR">Francia (FR)</option>
+              <option value="GB">Reino Unido (GB)</option>
+              <option value="IT">Italia (IT)</option>
+              <option value="DE">Alemania (DE)</option>
+              <option value="AT">Austria (AT)</option>
+              <option value="CH">Suiza (CH)</option>
+              <option value="NL">Países Bajos (NL)</option>
+              <option value="BE">Bélgica (BE)</option>
+              <option value="SE">Suecia (SE)</option>
+              <option value="PL">Polonia (PL)</option>
+              <option value="DK">Dinamarca (DK)</option>
+              <option value="NO">Noruega (NO)</option>
+              <option value="FI">Finlandia (FI)</option>
+              <option value="IE">Irlanda (IE)</option>
+              <option value="AD">Andorra (AD)</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-1 text-xs font-semibold text-neutral-600">
+            Radio (con ubicación)
+            <select id="radius-select" class="min-h-10 px-3 rounded-xl bg-neutral-100 text-neutral-950 text-sm font-bold">
+              <option value="25">25 km</option>
+              <option value="50">50 km</option>
+              <option value="80" selected>80 km</option>
+              <option value="150">150 km</option>
+              <option value="300">300 km</option>
+              <option value="500">500 km</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-neutral-600">EchoLink</span>
+          <button data-mode="ALL" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-950 text-white text-sm font-bold shrink-0">Todos</button>
+          <button data-mode="EchoLink" type="button" class="mode-chip min-h-10 px-4 rounded-full bg-neutral-200/80 text-neutral-800 text-sm font-semibold shrink-0 active:bg-neutral-300">Solo con EchoLink</button>
+        </div>
+
+        <div class="pt-2 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
+          <label class="hidden">
+            <input id="chirp-echolink" type="checkbox" class="w-4 h-4 accent-neutral-950" />
+            CHIRP: incluir nodos EchoLink simplex
+          </label>
+
+          <div class="flex items-center gap-3">
+            <label class="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900">
+              CHIRP TX
+              <select id="chirp-power" class="min-h-9 rounded-xl bg-neutral-100 px-2.5 text-sm font-bold">
+                <option value="5">5 W</option>
+                <option value="25">25 W</option>
+                <option value="50">50 W</option>
+              </select>
+            </label>
+            <button id="btn-reset-filters" type="button" class="min-h-9 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-xs font-bold text-neutral-800">
+              Restablecer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chips de filtros activos (removibles en 1 toque) -->
+      <div id="active-filters-bar" class="hidden flex flex-wrap items-center gap-1.5"></div>
+    </div>
+
+    <!-- Línea de estado + Exportar CHIRP -->
+    <div class="flex items-center justify-between gap-2 px-1">
+      <p id="status-line" class="text-sm font-medium text-neutral-600 truncate">
+        Elige GPS, ubicación manual, país o filtro para empezar.
+      </p>
+      <a id="btn-chirp" href="/api/v1/export/chirp.csv?country=ES&power_w=5" class="shrink-0 text-sm font-bold text-neutral-900 hover:underline">
+        Exportar CHIRP
+      </a>
+    </div>
+
+    <!-- Vista Mapa -->
+    <div id="map-panel" class="hidden flex-1 min-h-0 bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
+      <div id="map" class="w-full h-full min-h-[260px] z-0"></div>
+    </div>
+
+    <!-- Vista Lista -->
+    <div id="results" class="space-y-3"></div>
+  </section>
+
+  <!-- Modal discreto de reporte -->
+  <dialog id="report-dialog" class="rounded-2xl p-0 w-[94vw] max-w-sm bg-white text-neutral-950 shadow-xl backdrop:bg-black/50">
+    <form id="report-form" class="p-5 space-y-3">
+      <div>
+        <div class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Reportar estado</div>
+        <div id="report-target" class="text-xl font-black"></div>
+      </div>
+      <input type="hidden" id="report-repeater-id" />
+      <select id="report-type" class="w-full min-h-11 rounded-xl bg-neutral-100 px-3 text-sm font-bold">
+        <option value="offline">Inactivo / no responde</option>
+        <option value="online">Funciona correctamente</option>
+        <option value="correction">Corregir frecuencia o tono</option>
+      </select>
+      <input id="report-callsign" type="text" maxlength="20" placeholder="Tu indicativo (opcional)" class="w-full min-h-11 rounded-xl bg-neutral-100 px-3 text-sm font-medium uppercase placeholder:normal-case" />
+      <textarea id="report-comment" rows="2" maxlength="400" placeholder="Nota breve…" class="w-full rounded-xl bg-neutral-100 px-3 py-2.5 text-sm font-medium"></textarea>
+      <div class="hidden" aria-hidden="true"><input id="report-website" type="text" tabindex="-1" /></div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="report-cancel" class="min-h-11 px-4 rounded-xl bg-neutral-100 text-neutral-900 text-sm font-bold">Cancelar</button>
+        <button type="submit" class="min-h-11 px-4 rounded-xl bg-neutral-950 text-white text-sm font-bold">Enviar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    import L from 'leaflet';
+    import { computeIaruChannel, matchesRepeaterQuery, offsetOf, rxOf, txOf } from '../../lib/channels';
+    import {
+      bearingDeg,
+      cardinalLabel,
+      haversineKm,
+      locatorToLatLon,
+      parseCoordinates,
+      searchLocalPlaces,
+      type PlaceSuggestion,
+    } from '../../lib/geo';
+    import {
+      enqueueReport,
+      flushReportQueue,
+      getLocalRepeaters,
+      type RepeaterItem,
+    } from '../../lib/offlineDb';
+
+    type NearbyItem = RepeaterItem & { distance_km?: number; bearing_deg?: number };
+
+    const RADIUS_STEPS = [25, 50, 80, 150, 300, 500];
+    const QUICK_CITIES: Array<{ label: string; lat: number; lon: number }> = [
+      { label: 'Madrid', lat: 40.4168, lon: -3.7038 },
+      { label: 'Valencia', lat: 39.4699, lon: -0.3763 },
+      { label: 'Barcelona', lat: 41.3874, lon: 2.1686 },
+      { label: 'Sevilla', lat: 37.3891, lon: -5.9845 },
+      { label: 'Bilbao', lat: 43.263, lon: -2.935 },
+      { label: 'Lisboa', lat: 38.7223, lon: -9.1393 },
+      { label: 'París', lat: 48.8566, lon: 2.3522 },
+    ];
+
+    let currentCoords: { lat: number; lon: number } | null = null;
+    let currentLocationLabel = '';
+    let activeMode = 'ALL';
+    let activeBand = 'ALL';
+    let activeCountry = 'ALL';
+    let searchQuery = '';
+    let currentView: 'list' | 'map' = 'list';
+    let displayedItems: NearbyItem[] = [];
+    let lastTotalCount = 0;
+    let lastSourceOffline = false;
+    let lastOfflineNoData = false;
+    let activeRequestSeq = 0;
+    let activeAbort: AbortController | null = null;
+    let latestSuggestions: PlaceSuggestion[] = [];
+    let suggestTimer: number | undefined;
+    let searchTimer: number | undefined;
+
+    let mapInstance: L.Map | null = null;
+    let markersLayer: L.LayerGroup | null = null;
+    let userMarker: L.CircleMarker | null = null;
+
+    const statusLine = document.getElementById('status-line')!;
+    const resultsEl = document.getElementById('results')!;
+    const mapPanel = document.getElementById('map-panel')!;
+    const netBadge = document.getElementById('net-badge')!;
+    const filtersToggle = document.getElementById('filters-toggle')!;
+    const filtersPanel = document.getElementById('filters-panel')!;
+    const filtersSummary = document.getElementById('filters-summary')!;
+    const activeFiltersBar = document.getElementById('active-filters-bar')!;
+    const radiusSel = document.getElementById('radius-select') as HTMLSelectElement;
+    const bandSel = document.getElementById('band-select') as HTMLSelectElement;
+    const countrySel = document.getElementById('country-select') as HTMLSelectElement;
+    const searchInput = document.getElementById('search-input') as HTMLInputElement;
+    const locationForm = document.getElementById('location-form') as HTMLFormElement;
+    const locationInput = document.getElementById('location-input') as HTMLInputElement;
+    const locationClearBtn = document.getElementById('btn-location-clear') as HTMLButtonElement;
+    const locationSuggestionsEl = document.getElementById('location-suggestions')!;
+    const locationFeedbackEl = document.getElementById('location-feedback')!;
+    const chirpBtn = document.getElementById('btn-chirp') as HTMLAnchorElement;
+    const chirpEchoEl = document.getElementById('chirp-echolink') as HTMLInputElement;
+    const chirpPowerSel = document.getElementById('chirp-power') as HTMLSelectElement;
+    const viewListBtn = document.getElementById('view-list-btn')!;
+    const viewMapBtn = document.getElementById('view-map-btn')!;
+    const reportDialog = document.getElementById('report-dialog') as HTMLDialogElement;
+
+    const dcsOf = (r: NearbyItem) => r.dcs ?? (r as unknown as Record<string, string | null>).dcs_code ?? null;
+
+    function esc(s: string): string {
+      return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+    }
+
+    function modeBadgeClass(m: string): string {
+      if (m === 'FM') return 'bg-neutral-900 text-white';
+      if (m === 'DMR') return 'bg-emerald-100 text-emerald-950';
+      if (m === 'D-STAR') return 'bg-violet-100 text-violet-950';
+      if (m === 'C4FM') return 'bg-amber-100 text-amber-950';
+      return 'bg-sky-100 text-sky-950';
+    }
+
+    function toneText(r: NearbyItem): string | null {
+      const dcs = dcsOf(r);
+      if (dcs) return `DCS ${dcs}`;
+      if (r.ctcss_tx) return r.ctcss_tx.toFixed(1);
+      return null;
+    }
+
+    function shiftText(r: NearbyItem): string {
+      const off = offsetOf(r);
+      const dup = r.duplex || '';
+      if (!dup || Math.abs(off) < 0.0005) return 'Simplex';
+      return `${dup}${Math.abs(off).toFixed(3)}`;
+    }
+
+    function copyString(r: NearbyItem): string {
+      const rx = rxOf(r);
+      const tx = txOf(r);
+      const tone = toneText(r);
+      const ch = computeIaruChannel(r);
+      const extra = [
+        ch ? `[${ch.label}]` : '',
+        r.dmr_id ? `DMR:${r.dmr_id}` : '',
+        r.dmr_cc != null ? `CC${r.dmr_cc}` : '',
+        r.echolink_node ? `EL#${r.echolink_node}` : '',
+      ].filter(Boolean).join(' ');
+      return `${r.callsign} RX:${rx > 0 ? rx.toFixed(4) : '-'} TX:${tx ? tx.toFixed(4) : shiftText(r)}${tone ? ' T:' + tone : ''} ${(r.modes || ['FM']).join('/')} ${extra}`.trim();
+    }
+
+    function modeColor(r: NearbyItem): string {
+      const m = r.modes || [];
+      if (m.includes('FM')) return '#0284c7';
+      if (m.includes('DMR')) return '#059669';
+      if (m.includes('D-STAR')) return '#7c3aed';
+      if (m.includes('C4FM')) return '#d97706';
+      return '#dc2626';
+    }
+
+    function hasAnyQueryCriteria(): boolean {
+      return Boolean(
+        currentCoords ||
+        activeMode !== 'ALL' ||
+        activeBand !== 'ALL' ||
+        activeCountry !== 'ALL' ||
+        searchQuery.trim().length > 0
+      );
+    }
+
+    function updateFilterUI() {
+      const summaryParts: string[] = [];
+      if (currentCoords) summaryParts.push(`${radiusSel.value} km`);
+      if (activeBand !== 'ALL') summaryParts.push(activeBand);
+      if (activeCountry !== 'ALL') summaryParts.push(activeCountry);
+      filtersSummary.textContent = summaryParts.length ? `· ${summaryParts.join(' · ')}` : `· ${radiusSel.value} km`;
+
+      locationClearBtn.classList.toggle('hidden', !currentCoords && !locationInput.value.trim());
+
+      document.querySelectorAll('.mode-chip').forEach((c) => {
+        const isSel = (c as HTMLElement).dataset.mode === activeMode;
+        c.classList.toggle('bg-neutral-950', isSel);
+        c.classList.toggle('text-white', isSel);
+        c.classList.toggle('font-bold', isSel);
+        c.classList.toggle('bg-neutral-200/80', !isSel);
+        c.classList.toggle('text-neutral-800', !isSel);
+        c.classList.toggle('font-semibold', !isSel);
+      });
+
+      const pills: Array<{ key: string; label: string }> = [];
+      if (currentCoords) {
+        pills.push({ key: 'location', label: `📍 ${currentLocationLabel} (${radiusSel.value} km)` });
+      }
+      if (activeCountry !== 'ALL') pills.push({ key: 'country', label: `País: ${activeCountry}` });
+      if (activeBand !== 'ALL') pills.push({ key: 'band', label: `Banda: ${activeBand}` });
+      if (activeMode !== 'ALL') pills.push({ key: 'mode', label: `Modo: ${activeMode}` });
+      if (searchQuery.trim()) pills.push({ key: 'search', label: `«${searchQuery.trim()}»` });
+
+      if (!pills.length) {
+        activeFiltersBar.classList.add('hidden');
+        activeFiltersBar.innerHTML = '';
+      } else {
+        activeFiltersBar.classList.remove('hidden');
+        activeFiltersBar.innerHTML = pills.map((p) => `
+          <button
+            type="button"
+            data-clear-filter="${p.key}"
+            class="inline-flex items-center gap-1.5 rounded-full bg-neutral-200/90 hover:bg-neutral-300 px-3 py-1 text-xs font-bold text-neutral-900"
+          >
+            <span>${esc(p.label)}</span>
+            <span aria-hidden="true" class="text-neutral-500">✕</span>
+          </button>
+        `).join('');
+        activeFiltersBar.querySelectorAll('[data-clear-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const k = (btn as HTMLElement).dataset.clearFilter;
+            if (k === 'location') clearLocation(true);
+            else if (k === 'country') { activeCountry = 'ALL'; countrySel.value = 'ALL'; fetchAndRender(); }
+            else if (k === 'band') { activeBand = 'ALL'; bandSel.value = 'ALL'; fetchAndRender(); }
+            else if (k === 'mode') { activeMode = 'ALL'; fetchAndRender(); }
+            else if (k === 'search') { searchQuery = ''; searchInput.value = ''; fetchAndRender(); }
+          });
+        });
+      }
+
+      updateChirpLink();
+    }
+
+    function updateChirpLink() {
+      const where = currentCoords
+        ? `lat=${currentCoords.lat.toFixed(4)}&lon=${currentCoords.lon.toFixed(4)}&radius_km=${Number(radiusSel.value || '80')}`
+        : `country=${activeCountry !== 'ALL' ? activeCountry : 'ES'}`;
+      const echo = chirpEchoEl.checked ? '&include_echolink=true' : '';
+      chirpBtn.href = `/api/v1/export/chirp.csv?${where}&power_w=${chirpPowerSel.value}${echo}`;
+    }
+
+    function setLocationFeedback(msg: string | null) {
+      if (!msg) {
+        locationFeedbackEl.classList.add('hidden');
+        locationFeedbackEl.textContent = '';
+      } else {
+        locationFeedbackEl.textContent = msg;
+        locationFeedbackEl.classList.remove('hidden');
+      }
+    }
+
+    function hideSuggestions() {
+      locationSuggestionsEl.classList.add('hidden');
+      locationSuggestionsEl.innerHTML = '';
+      latestSuggestions = [];
+    }
+
+    function applyLocation(lat: number, lon: number, label: string) {
+      currentCoords = { lat, lon };
+      currentLocationLabel = label;
+      locationInput.value = label;
+      setLocationFeedback(null);
+      hideSuggestions();
+      fetchAndRender();
+    }
+
+    function clearLocation(triggerFetch = true) {
+      currentCoords = null;
+      currentLocationLabel = '';
+      locationInput.value = '';
+      setLocationFeedback(null);
+      hideSuggestions();
+      if (userMarker) {
+        userMarker.remove();
+        userMarker = null;
+      }
+      if (triggerFetch) fetchAndRender();
+    }
+
+    function resetAllFilters() {
+      clearLocation(false);
+      activeMode = 'ALL';
+      activeBand = 'ALL';
+      activeCountry = 'ALL';
+      searchQuery = '';
+      bandSel.value = 'ALL';
+      countrySel.value = 'ALL';
+      radiusSel.value = '80';
+      searchInput.value = '';
+      fetchAndRender();
+    }
+
+    function ensureMap() {
+      if (mapInstance) return mapInstance;
+      const center: [number, number] = currentCoords ? [currentCoords.lat, currentCoords.lon] : [40.4168, -3.7038];
+      mapInstance = L.map('map', { zoomControl: true }).setView(center, currentCoords ? 9 : 6);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '&copy; OSM',
+      }).addTo(mapInstance);
+      markersLayer = L.layerGroup().addTo(mapInstance);
+      return mapInstance;
+    }
+
+    function renderMap(items: NearbyItem[]) {
+      const map = ensureMap();
+      if (!markersLayer) return;
+      markersLayer.clearLayers();
+      if (userMarker) {
+        userMarker.remove();
+        userMarker = null;
+      }
+      if (currentCoords) {
+        userMarker = L.circleMarker([currentCoords.lat, currentCoords.lon], {
+          radius: 9, color: '#09090b', weight: 2.5, fillColor: '#1d4ed8', fillOpacity: 1,
+        }).bindPopup(`<strong>${esc(currentLocationLabel || 'Tu ubicación')}</strong>`).addTo(map);
+      }
+
+      const bounds: Array<[number, number]> = [];
+      if (currentCoords) bounds.push([currentCoords.lat, currentCoords.lon]);
+
+      for (const r of items) {
+        const rx = rxOf(r);
+        const tx = txOf(r);
+        const tone = toneText(r);
+        const ch = computeIaruChannel(r);
+        const marker = L.circleMarker([r.lat, r.lon], {
+          radius: 8, color: '#09090b', weight: 2, fillColor: modeColor(r), fillOpacity: 1,
+        });
+        marker.bindPopup(`
+          <div style="font-family:system-ui,sans-serif;color:#09090b;min-width:185px">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span style="font-size:17px;font-weight:900">${esc(r.callsign)}</span>
+              ${ch ? `<span style="font-size:11px;font-weight:800;font-family:monospace;background:#e0f2fe;color:#0c4a6e;padding:2px 6px;border-radius:6px">${esc(ch.label)}</span>` : ''}
+            </div>
+            <div style="font-size:20px;font-weight:900;font-family:monospace;margin-top:2px">${rx > 0 ? rx.toFixed(4) : '—'} MHz</div>
+            <div style="font-size:13px;color:#404040;margin-top:2px">TX ${tx ? tx.toFixed(4) : shiftText(r)}${tone ? ' · Tono ' + esc(tone) : ''}</div>
+            <div style="font-size:12px;color:#525252;margin-top:2px">${esc(r.city || r.locator)}</div>
+            <a href="/repeater/?slug=${encodeURIComponent(r.slug)}" style="display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:#0369a1;text-decoration:underline">Ver detalle y mapa →</a>
+          </div>
+        `);
+        markersLayer.addLayer(marker);
+        bounds.push([r.lat, r.lon]);
+      }
+
+      if (currentCoords) {
+        map.setView([currentCoords.lat, currentCoords.lon], map.getZoom() < 8 ? 9 : map.getZoom());
+      } else if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [28, 28], maxZoom: 11 });
+      }
+      setTimeout(() => map.invalidateSize(), 60);
+    }
+
+    function renderWelcome() {
+      statusLine.textContent = 'Elige GPS, ubicación manual, país o filtro para empezar.';
+      resultsEl.innerHTML = `
+        <div class="bg-white rounded-2xl border border-neutral-200 p-5 space-y-4 shadow-sm">
+          <div class="space-y-1">
+            <h1 class="text-lg font-black text-neutral-950">Encuentra repetidores activos</h1>
+            <p class="text-sm text-neutral-600">
+              Pulsa <strong>Cerca de mí</strong>, escribe una <strong>ciudad, locator (IN80DJ) o coordenadas</strong> en Ubicación manual, o busca un indicativo / canal (p. ej. <span class="font-mono font-semibold">R0</span>, <span class="font-mono font-semibold">RV48</span>, <span class="font-mono font-semibold">R70</span>).
+            </p>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wide text-neutral-500">Ciudades rápidas</div>
+            <div class="flex flex-wrap gap-2">
+              ${QUICK_CITIES.map((c, idx) => `
+                <button type="button" data-quick-city="${idx}" class="min-h-10 px-3.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-semibold">
+                  ${esc(c.label)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wide text-neutral-500">Explorar por país</div>
+            <div class="flex flex-wrap gap-2">
+              <a href="/es/" class="min-h-10 px-3.5 inline-flex items-center rounded-xl bg-neutral-950 text-white text-sm font-bold">España (ES)</a>
+              <a href="/pt/" class="min-h-10 px-3.5 inline-flex items-center rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-semibold">Portugal (PT)</a>
+              <a href="/fr/" class="min-h-10 px-3.5 inline-flex items-center rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 text-sm font-semibold">Francia (FR)</a>
+              <a href="/offline/" class="min-h-10 px-3.5 inline-flex items-center rounded-xl bg-emerald-100 text-emerald-950 text-sm font-semibold">Paquetes offline</a>
+            </div>
+          </div>
+        </div>
+      `;
+      resultsEl.querySelectorAll('[data-quick-city]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const c = QUICK_CITIES[Number((btn as HTMLElement).dataset.quickCity)];
+          if (c) applyLocation(c.lat, c.lon, c.label);
+        });
+      });
+    }
+
+    function renderEmptyState() {
+      const reasons: string[] = [];
+      if (currentCoords) reasons.push(`radio de ${radiusSel.value} km desde ${currentLocationLabel}`);
+      if (activeCountry !== 'ALL') reasons.push(`país ${activeCountry}`);
+      if (activeBand !== 'ALL') reasons.push(`banda ${activeBand}`);
+      if (activeMode !== 'ALL') reasons.push(`modo ${activeMode}`);
+      if (searchQuery.trim()) reasons.push(`búsqueda «${searchQuery.trim()}»`);
+
+      const actions: Array<{ id: string; label: string; primary?: boolean; href?: string }> = [];
+      if (lastOfflineNoData) {
+        actions.push({ id: 'offline', label: 'Descargar paquetes offline', primary: true, href: '/offline/' });
+      }
+      if (currentCoords) {
+        const curRad = Number(radiusSel.value || '80');
+        const nextRad = RADIUS_STEPS.find((s) => s > curRad);
+        if (nextRad) {
+          actions.push({ id: `expand-radius:${nextRad}`, label: `Ampliar radio a ${nextRad} km`, primary: !actions.length });
+        }
+        if (searchQuery.trim()) {
+          actions.push({ id: 'clear-location', label: `Buscar «${searchQuery.trim()}» en toda Europa`, primary: !actions.length });
+        } else if (activeCountry !== 'ALL') {
+          actions.push({ id: 'clear-country', label: `Quitar filtro de país (${activeCountry})` });
+        }
+      }
+      if (activeMode !== 'ALL') {
+        actions.push({ id: 'clear-mode', label: `Ver todos los modos (quitar ${activeMode})` });
+      }
+      if (activeBand !== 'ALL') {
+        actions.push({ id: 'clear-band', label: `Ver todas las bandas (quitar ${activeBand})` });
+      }
+      if (activeCountry !== 'ALL' && !currentCoords) {
+        actions.push({ id: 'clear-country', label: 'Buscar en todos los países' });
+      }
+      if (searchQuery.trim()) {
+        actions.push({ id: 'clear-search', label: 'Limpiar búsqueda' });
+      }
+      actions.push({ id: 'reset-all', label: 'Restablecer filtros' });
+
+      const title = lastOfflineNoData
+        ? 'No hay paquetes offline descargados'
+        : 'No se encontraron repetidores con estos filtros';
+      const subtitle = lastOfflineNoData
+        ? 'Estás sin conexión y todavía no tienes ningún país guardado en este dispositivo.'
+        : `Filtros aplicados: ${reasons.join(' · ')}. Prueba a ampliar el radio o relajar algún criterio.`;
+
+      resultsEl.innerHTML = `
+        <div class="bg-white rounded-2xl border border-neutral-200 p-5 space-y-3.5 shadow-sm">
+          <div class="space-y-1">
+            <h2 class="text-base font-black text-neutral-950">${esc(title)}</h2>
+            <p class="text-sm text-neutral-600">${esc(subtitle)}</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${actions.map((a) => a.href
+              ? `<a href="${a.href}" class="min-h-10 px-3.5 inline-flex items-center rounded-xl ${a.primary ? 'bg-neutral-950 text-white' : 'bg-neutral-100 text-neutral-900'} text-sm font-bold">${esc(a.label)}</a>`
+              : `<button type="button" data-empty-action="${esc(a.id)}" class="min-h-10 px-3.5 rounded-xl ${a.primary ? 'bg-neutral-950 text-white' : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-900'} text-sm font-bold">${esc(a.label)}</button>`
+            ).join('')}
+          </div>
+        </div>
+      `;
+
+      resultsEl.querySelectorAll('[data-empty-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const action = (btn as HTMLElement).dataset.emptyAction || '';
+          if (action.startsWith('expand-radius:')) {
+            radiusSel.value = action.split(':')[1];
+            fetchAndRender();
+          } else if (action === 'clear-location') {
+            clearLocation(true);
+          } else if (action === 'clear-country') {
+            activeCountry = 'ALL';
+            countrySel.value = 'ALL';
+            fetchAndRender();
+          } else if (action === 'clear-mode') {
+            activeMode = 'ALL';
+            fetchAndRender();
+          } else if (action === 'clear-band') {
+            activeBand = 'ALL';
+            bandSel.value = 'ALL';
+            fetchAndRender();
+          } else if (action === 'clear-search') {
+            searchQuery = '';
+            searchInput.value = '';
+            fetchAndRender();
+          } else if (action === 'reset-all') {
+            resetAllFilters();
+          }
+        });
+      });
+    }
+
+    function renderList(items: NearbyItem[]) {
+      if (!hasAnyQueryCriteria()) {
+        renderWelcome();
+        return;
+      }
+      if (!items.length) {
+        renderEmptyState();
+        return;
+      }
+
+      resultsEl.innerHTML = items.map((r) => {
+        const rx = rxOf(r);
+        const tx = txOf(r);
+        const sh = shiftText(r);
+        const tone = toneText(r);
+        const ch = computeIaruChannel(r);
+        const modes = (r.modes || ['FM']).slice(0, 2);
+        const modeBadges = modes.map((m) => `<span class="rounded-md px-2 py-0.5 text-xs font-bold tracking-wide ${modeBadgeClass(m)}">${esc(m)}</span>`).join('');
+        const channelBadge = ch
+          ? `<span class="rounded-md bg-sky-100 text-sky-950 px-2 py-0.5 text-xs font-bold font-mono">${esc(ch.label)}</span>`
+          : '';
+        const dist = r.distance_km != null ? `${r.distance_km.toFixed(0)} km` : '';
+        const card = r.bearing_deg != null ? cardinalLabel(r.bearing_deg) : '';
+        const qth = [
+          r.city || r.locator,
+          r.band ? r.band : '',
+          r.dmr_id ? `DMR ${r.dmr_id}${r.dmr_cc != null ? ' CC' + r.dmr_cc : ''}` : '',
+          r.echolink_node ? `EL #${r.echolink_node}` : '',
+          (r.sources || []).length >= 2 ? `✓ Verificado` : '',
+        ].filter(Boolean).join(' · ');
+
+        return `
+          <article class="bg-white rounded-2xl border border-neutral-200/90 shadow-sm p-4 space-y-2.5 hover:border-neutral-400 transition">
+            <a href="/repeater/?slug=${encodeURIComponent(r.slug)}" class="block space-y-2.5">
+              <div class="flex items-baseline justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <h2 class="text-xl font-black tracking-tight text-neutral-950">${esc(r.callsign)}</h2>
+                  ${channelBadge}
+                  ${modeBadges}
+                </div>
+                ${dist ? `<span class="text-base font-bold tabular-nums text-neutral-700 shrink-0">${dist}${card ? ' · ' + card : ''}</span>` : ''}
+              </div>
+
+              <div class="flex items-baseline gap-1.5 min-w-0 pt-0.5">
+                <span class="text-4xl font-black font-mono tabular-nums tracking-tight text-neutral-950 leading-none">${rx > 0 ? rx.toFixed(4) : '—'}</span>
+                <span class="text-sm font-semibold text-neutral-500">MHz</span>
+              </div>
+
+              <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-base font-mono tabular-nums text-neutral-700">
+                ${tx ? `<span><span class="font-sans text-sm text-neutral-500 mr-1">TX</span>${tx.toFixed(4)}</span><span class="text-neutral-300" aria-hidden="true">·</span>` : ''}
+                <span class="font-bold text-neutral-950">${esc(sh)}</span>
+                ${tone ? `<span class="text-neutral-300" aria-hidden="true">·</span><span><span class="font-sans text-sm text-neutral-500 mr-1">Tono</span><strong class="font-bold text-neutral-950">${esc(tone)}</strong></span>` : ''}
+              </div>
+            </a>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5 text-sm">
+              <a href="/repeater/?slug=${encodeURIComponent(r.slug)}" class="text-neutral-600 truncate hover:text-neutral-950">${esc(qth)}</a>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-copy-id="${r.id}" class="copy-btn min-h-9 px-3 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-bold active:bg-neutral-200 transition">
+                  Copiar
+                </button>
+                <button type="button" data-rep-id="${r.id}" data-rep-cs="${esc(r.callsign)}" class="report-btn min-h-9 px-2 rounded-lg text-neutral-500 font-medium hover:text-neutral-900">
+                  Reportar
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      resultsEl.querySelectorAll('.copy-btn').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const item = displayedItems.find((x) => x.id === Number((b as HTMLElement).dataset.copyId));
+          if (!item) return;
+          try {
+            await navigator.clipboard.writeText(copyString(item));
+            b.textContent = '✓ Copiado';
+            b.classList.remove('bg-neutral-100', 'text-neutral-900');
+            b.classList.add('bg-emerald-100', 'text-emerald-900');
+            setTimeout(() => {
+              b.textContent = 'Copiar';
+              b.classList.add('bg-neutral-100', 'text-neutral-900');
+              b.classList.remove('bg-emerald-100', 'text-emerald-900');
+            }, 1300);
+          } catch {}
+        });
+      });
+
+      resultsEl.querySelectorAll('.report-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          const el = b as HTMLElement;
+          (document.getElementById('report-repeater-id') as HTMLInputElement).value = el.dataset.repId || '';
+          document.getElementById('report-target')!.textContent = el.dataset.repCs || '';
+          reportDialog.showModal();
+        });
+      });
+    }
+
+    function updateStatusLine() {
+      if (!hasAnyQueryCriteria()) {
+        statusLine.textContent = 'Elige GPS, ubicación manual, país o filtro para empezar.';
+        return;
+      }
+      const n = displayedItems.length;
+      const prefix = lastSourceOffline ? 'Offline · ' : '';
+      const countText = lastTotalCount > n ? `${n} de ${lastTotalCount}` : `${n}`;
+      const ctx: string[] = [];
+      if (currentCoords) ctx.push(`en ${radiusSel.value} km · ${currentLocationLabel}`);
+      if (activeCountry !== 'ALL') ctx.push(activeCountry);
+      if (activeBand !== 'ALL') ctx.push(activeBand);
+      if (activeMode !== 'ALL') ctx.push(activeMode);
+      if (searchQuery.trim()) ctx.push(`«${searchQuery.trim()}»`);
+      statusLine.textContent = `${prefix}${countText} repetidores${ctx.length ? ' · ' + ctx.join(' · ') : ''}`;
+    }
+
+    function renderCurrent() {
+      updateFilterUI();
+      updateStatusLine();
+      renderList(displayedItems);
+      if (currentView === 'map') renderMap(displayedItems);
+    }
+
+    async function queryOffline(): Promise<{ items: NearbyItem[]; total: number; noLocalData: boolean }> {
+      const local = await getLocalRepeaters();
+      if (!local.length) return { items: [], total: 0, noLocalData: true };
+
+      const radius = Number(radiusSel.value || '80');
+      const q = searchQuery.trim();
+      const matched: NearbyItem[] = [];
+
+      for (const r of local) {
+        if (activeCountry !== 'ALL' && (r.country_code || '').toUpperCase() !== activeCountry) continue;
+        if (activeBand !== 'ALL' && (r.band || '').toLowerCase() !== activeBand) continue;
+        if (activeMode !== 'ALL' && !(r.modes || []).includes(activeMode)) continue;
+        if (q && !matchesRepeaterQuery(r, q)) continue;
+
+        if (currentCoords) {
+          const d = haversineKm(currentCoords.lat, currentCoords.lon, r.lat, r.lon);
+          if (d > radius) continue;
+          matched.push({ ...r, distance_km: d, bearing_deg: bearingDeg(currentCoords.lat, currentCoords.lon, r.lat, r.lon) });
+        } else {
+          matched.push(r);
+        }
+      }
+
+      if (currentCoords) {
+        matched.sort((a, b) => (a.distance_km || 0) - (b.distance_km || 0));
+      } else {
+        matched.sort((a, b) => (a.callsign || '').localeCompare(b.callsign || '') || rxOf(a) - rxOf(b));
+      }
+
+      return { items: matched.slice(0, 300), total: matched.length, noLocalData: false };
+    }
+
+    async function fetchAndRender() {
+      updateFilterUI();
+
+      if (!hasAnyQueryCriteria()) {
+        if (activeAbort) activeAbort.abort();
+        displayedItems = [];
+        lastTotalCount = 0;
+        lastSourceOffline = !navigator.onLine;
+        lastOfflineNoData = false;
+        renderCurrent();
+        return;
+      }
+
+      const seq = ++activeRequestSeq;
+      if (activeAbort) activeAbort.abort();
+      activeAbort = new AbortController();
+      statusLine.textContent = 'Buscando repetidores…';
+
+      if (navigator.onLine) {
+        try {
+          const qs = new URLSearchParams();
+          if (activeMode !== 'ALL') qs.set('mode', activeMode);
+          if (activeBand !== 'ALL') qs.set('band', activeBand);
+          if (activeCountry !== 'ALL') qs.set('country', activeCountry);
+          if (searchQuery.trim()) qs.set('q', searchQuery.trim());
+
+          let url: string;
+          if (currentCoords) {
+            qs.set('lat', String(currentCoords.lat));
+            qs.set('lon', String(currentCoords.lon));
+            qs.set('radius_km', radiusSel.value || '80');
+            qs.set('limit', '300');
+            url = `/api/v1/repeaters/nearby?${qs.toString()}`;
+          } else {
+            qs.set('limit', '250');
+            url = `/api/v1/repeaters?${qs.toString()}`;
+          }
+
+          const resp = await fetch(url, { signal: activeAbort.signal });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (seq !== activeRequestSeq) return;
+            displayedItems = data.repeaters || [];
+            lastTotalCount = Number(data.total_in_radius ?? data.total ?? displayedItems.length);
+            lastSourceOffline = false;
+            lastOfflineNoData = false;
+            renderCurrent();
+            return;
+          }
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || seq !== activeRequestSeq) return;
+        }
+      }
+
+      const off = await queryOffline();
+      if (seq !== activeRequestSeq) return;
+      displayedItems = off.items;
+      lastTotalCount = off.total;
+      lastSourceOffline = true;
+      lastOfflineNoData = off.noLocalData;
+      renderCurrent();
+    }
+
+    async function fetchLocationSuggestions(raw: string): Promise<PlaceSuggestion[]> {
+      const text = raw.trim();
+      if (!text) return [];
+
+      // Coordenadas o locator se resuelven al instante en local (online y offline)
+      const directCoords = parseCoordinates(text);
+      if (directCoords) {
+        return [{
+          label: `${directCoords.lat.toFixed(4)}, ${directCoords.lon.toFixed(4)}`,
+          name: `${directCoords.lat.toFixed(4)}, ${directCoords.lon.toFixed(4)}`,
+          lat: directCoords.lat,
+          lon: directCoords.lon,
+          kind: 'coordinates',
+        }];
+      }
+      const directLoc = locatorToLatLon(text);
+      if (directLoc) {
+        return [{
+          label: `Locator ${directLoc.locator} (${directLoc.lat.toFixed(3)}, ${directLoc.lon.toFixed(3)})`,
+          name: directLoc.locator,
+          lat: directLoc.lat,
+          lon: directLoc.lon,
+          kind: 'locator',
+        }];
+      }
+
+      if (text.length < 2) return [];
+
+      if (navigator.onLine) {
+        try {
+          const qs = new URLSearchParams({ q: text, limit: '8' });
+          if (activeCountry !== 'ALL') qs.set('country', activeCountry);
+          const resp = await fetch(`/api/v1/geocode?${qs.toString()}`);
+          if (resp.ok) {
+            const data = await resp.json();
+            if (Array.isArray(data.results) && data.results.length) {
+              return data.results;
+            }
+          }
+        } catch {}
+      }
+
+      const local = await getLocalRepeaters().catch(() => []);
+      return searchLocalPlaces(text, local, activeCountry !== 'ALL' ? activeCountry : undefined, 8);
+    }
+
+    function renderSuggestions(items: PlaceSuggestion[]) {
+      latestSuggestions = items;
+      if (!items.length) {
+        locationSuggestionsEl.classList.add('hidden');
+        locationSuggestionsEl.innerHTML = '';
+        return;
+      }
+      const kindBadge: Record<string, string> = {
+        coordinates: 'GPS',
+        locator: 'Locator',
+        city: 'Ciudad',
+        repeater_place: 'Zona',
+      };
+      locationSuggestionsEl.innerHTML = items.map((s, i) => `
+        <button
+          type="button"
+          role="option"
+          data-suggest-idx="${i}"
+          class="w-full text-left px-3.5 py-2.5 hover:bg-neutral-100 flex items-center justify-between gap-2 text-sm"
+        >
+          <span class="font-semibold text-neutral-950 truncate">${esc(s.label)}</span>
+          <span class="text-xs font-bold text-neutral-500 shrink-0">${kindBadge[s.kind] || ''}</span>
+        </button>
+      `).join('');
+      locationSuggestionsEl.classList.remove('hidden');
+
+      locationSuggestionsEl.querySelectorAll('[data-suggest-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number((btn as HTMLElement).dataset.suggestIdx);
+          const item = latestSuggestions[idx];
+          if (item) applyLocation(item.lat, item.lon, item.label);
+        });
+      });
+    }
+
+    locationInput.addEventListener('input', () => {
+      setLocationFeedback(null);
+      locationClearBtn.classList.toggle('hidden', !currentCoords && !locationInput.value.trim());
+      clearTimeout(suggestTimer);
+      const val = locationInput.value;
+      if (!val.trim()) {
+        hideSuggestions();
+        if (currentCoords) clearLocation(true);
+        return;
+      }
+      suggestTimer = window.setTimeout(async () => {
+        const suggestions = await fetchLocationSuggestions(val);
+        if (locationInput.value === val) renderSuggestions(suggestions);
+      }, 180);
+    });
+
+    locationForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const raw = locationInput.value.trim();
+      if (!raw) {
+        if (currentCoords) clearLocation(true);
+        return;
+      }
+      const suggestions = await fetchLocationSuggestions(raw);
+      if (suggestions.length > 0) {
+        const best = suggestions[0];
+        applyLocation(best.lat, best.lon, best.label);
+      } else {
+        hideSuggestions();
+        setLocationFeedback(`No se encontró la ubicación «${raw}». Prueba con una ciudad (Madrid), locator (IN80DJ) o coordenadas (40.42, -3.70).`);
+      }
+    });
+
+    locationClearBtn.addEventListener('click', () => clearLocation(true));
+    document.addEventListener('click', (e) => {
+      if (!locationForm.contains(e.target as Node) && !locationSuggestionsEl.contains(e.target as Node)) {
+        hideSuggestions();
+      }
+    });
+
+    function setView(view: 'list' | 'map') {
+      currentView = view;
+      const isMap = view === 'map';
+      mapPanel.classList.toggle('hidden', !isMap);
+      resultsEl.classList.toggle('hidden', isMap);
+      document.body.classList.toggle('h-[100dvh]', isMap);
+      document.body.classList.toggle('overflow-hidden', isMap);
+      viewMapBtn.setAttribute('aria-selected', String(isMap));
+      viewListBtn.setAttribute('aria-selected', String(!isMap));
+      if (isMap) {
+        viewMapBtn.classList.add('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
+        viewMapBtn.classList.remove('text-neutral-700', 'font-semibold');
+        viewListBtn.classList.remove('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
+        viewListBtn.classList.add('text-neutral-700', 'font-semibold');
+        renderMap(displayedItems);
+        setTimeout(() => mapInstance?.invalidateSize(), 100);
+      } else {
+        viewListBtn.classList.add('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
+        viewListBtn.classList.remove('text-neutral-700', 'font-semibold');
+        viewMapBtn.classList.remove('bg-white', 'text-neutral-950', 'font-bold', 'shadow-sm');
+        viewMapBtn.classList.add('text-neutral-700', 'font-semibold');
+      }
+    }
+
+    function updateNetBadge() {
+      if (!navigator.onLine) {
+        netBadge.classList.remove('hidden');
+      } else {
+        netBadge.classList.add('hidden');
+        flushReportQueue().catch(() => {});
+      }
+    }
+    window.addEventListener('online', () => { updateNetBadge(); if (hasAnyQueryCriteria()) fetchAndRender(); });
+    window.addEventListener('offline', () => { updateNetBadge(); if (hasAnyQueryCriteria()) fetchAndRender(); });
+    updateNetBadge();
+
+    filtersToggle.addEventListener('click', () => {
+      const open = filtersPanel.classList.toggle('hidden') === false;
+      filtersToggle.setAttribute('aria-expanded', String(open));
+    });
+
+    document.getElementById('btn-reset-filters')!.addEventListener('click', resetAllFilters);
+    chirpEchoEl.addEventListener('change', updateChirpLink);
+    chirpPowerSel.addEventListener('change', updateChirpLink);
+
+    document.getElementById('btn-gps')!.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        setLocationFeedback('GPS no disponible en este navegador. Usa la ubicación manual.');
+        return;
+      }
+      statusLine.textContent = 'Obteniendo GPS…';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => applyLocation(pos.coords.latitude, pos.coords.longitude, 'Tu ubicación GPS'),
+        () => {
+          statusLine.textContent = 'GPS no disponible o denegado.';
+          setLocationFeedback('GPS denegado. Puedes escribir una ciudad, locator (IN80DJ) o coordenadas arriba.');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    radiusSel.addEventListener('change', () => {
+      updateFilterUI();
+      if (currentCoords) fetchAndRender();
+    });
+    bandSel.addEventListener('change', () => {
+      activeBand = bandSel.value || 'ALL';
+      fetchAndRender();
+    });
+    countrySel.addEventListener('change', () => {
+      activeCountry = countrySel.value || 'ALL';
+      fetchAndRender();
+    });
+
+    searchInput.addEventListener('input', () => {
+      searchQuery = searchInput.value;
+      clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(() => fetchAndRender(), 200);
+    });
+
+    viewListBtn.addEventListener('click', () => setView('list'));
+    viewMapBtn.addEventListener('click', () => setView('map'));
+
+    document.querySelectorAll('.mode-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        activeMode = (chip as HTMLElement).dataset.mode || 'ALL';
+        fetchAndRender();
+      });
+    });
+
+    document.getElementById('report-cancel')!.addEventListener('click', () => reportDialog.close());
+    document.getElementById('report-form')!.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        repeater_id: Number((document.getElementById('report-repeater-id') as HTMLInputElement).value) || null,
+        report_type: (document.getElementById('report-type') as HTMLSelectElement).value,
+        reporter_callsign: (document.getElementById('report-callsign') as HTMLInputElement).value || null,
+        comment: (document.getElementById('report-comment') as HTMLTextAreaElement).value || null,
+        website: (document.getElementById('report-website') as HTMLInputElement).value || null,
+      };
+      if (navigator.onLine) {
+        try {
+          const resp = await fetch('/api/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          if (resp.ok) { statusLine.textContent = 'Reporte enviado. ¡Gracias!'; reportDialog.close(); return; }
+        } catch {}
+      }
+      await enqueueReport(payload);
+      statusLine.textContent = 'Sin conexión: reporte guardado para enviarse luego.';
+      reportDialog.close();
+    });
+
+    // Hidratar filtros desde URL si se abrió con parámetros (?country=ES&mode=FM&band=2m&q=R0&loc=Madrid&radius=80)
+    (async () => {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('country')) {
+        activeCountry = p.get('country')!.toUpperCase();
+        countrySel.value = activeCountry;
+      }
+      if (p.get('band')) {
+        activeBand = p.get('band')!.toLowerCase();
+        bandSel.value = activeBand;
+      }
+      if (p.get('mode')) {
+        activeMode = p.get('mode')!;
+      }
+      if (p.get('radius') && RADIUS_STEPS.includes(Number(p.get('radius')))) {
+        radiusSel.value = p.get('radius')!;
+      }
+      if (p.get('q')) {
+        searchQuery = p.get('q')!;
+        searchInput.value = searchQuery;
+      }
+      if (p.get('loc')) {
+        const locStr = p.get('loc')!;
+        locationInput.value = locStr;
+        const found = await fetchLocationSuggestions(locStr);
+        if (found.length) {
+          applyLocation(found[0].lat, found[0].lon, found[0].label);
+          return;
+        }
+      }
+      renderCurrent();
+      if (hasAnyQueryCriteria()) fetchAndRender();
+    })();
+  </script>
+</BaseLayout>

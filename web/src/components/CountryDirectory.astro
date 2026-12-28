@@ -15,7 +15,7 @@ const { countryCode, countryName, subtitle } = Astro.props;
     <div class="bg-white rounded-2xl border border-neutral-200 shadow-sm p-4 sm:p-5 space-y-2">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h1 class="text-2xl font-black tracking-tight text-neutral-950">Repetidores en {countryName} ({countryCode})</h1>
-        <a href={`/?country=${countryCode}`} class="text-sm font-bold text-neutral-700 hover:text-neutral-950 hover:underline">
+        <a href={`/app/?country=${countryCode}`} class="text-sm font-bold text-neutral-700 hover:text-neutral-950 hover:underline">
           Abrir en buscador y mapa →
         </a>
       </div>
