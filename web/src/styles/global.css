@@ -25,3 +25,7 @@
   color: #0369a1 !important;
   font-weight: 600;
 }
+
+/* Sin zoom de página: iOS amplía al enfocar campos con letra menor de 16px, y el doble toque también amplía. */
+html { touch-action: manipulation; }
+input, select, textarea { font-size: 16px !important; }

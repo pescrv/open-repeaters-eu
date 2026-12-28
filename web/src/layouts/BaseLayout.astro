@@ -16,7 +16,7 @@ const {
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#ffffff" />
@@ -26,6 +26,9 @@ const {
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script is:inline>
+      document.addEventListener('gesturestart', (e) => e.preventDefault());
+    </script>
   </head>
   <body class="min-h-[100dvh] flex flex-col bg-neutral-100 text-neutral-950 antialiased selection:bg-neutral-950 selection:text-white">
     <header class="sticky top-0 z-30 shrink-0 bg-white/95 backdrop-blur border-b border-neutral-200">
